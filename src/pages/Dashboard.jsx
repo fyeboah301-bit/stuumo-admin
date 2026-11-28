@@ -1049,9 +1049,9 @@ export default function Dashboard() {
   }
   const approveApplication = async (teacherId, teacherName, userId, teacherEmail) => {
     await supabase.from('teachers').update({ application_status: 'approved', is_verified: true, application_stage: 'approved' }).eq('id', teacherId)
-    if (teacherEmail) { try { await supabase.auth.resetPasswordForEmail(teacherEmail, { redirectTo: (import.meta.env.VITE_APP_URL || 'https://stuumo.com') + '/reset-password' }) } catch (e) { /* set-password email is non-blocking */ } }
-    await supabase.from('notifications').insert({ user_id: userId, title: '🎉 Application approved!', message: 'Your teacher application has been approved! Check your email for a link to set your password and sign in.', type: 'application', link: '/dashboard' })
-    if (teacherEmail) await sendEmail({ type: 'application_approved', teacherEmail, teacherName })
+    // One personalized "Create your password" welcome email (approval news + set-password link).
+    if (teacherEmail) { try { await supabase.functions.invoke('send-password-link', { body: { email: teacherEmail, name: teacherName, mode: 'create' } }) } catch (e) { /* non-blocking */ } }
+    await supabase.from('notifications').insert({ user_id: userId, title: '🎉 Application approved!', message: 'Your teacher application has been approved! Check your email for a link to create your password and sign in.', type: 'application', link: '/dashboard' })
     await log('Application approved', 'teacher', teacherId, teacherName)
     showMsg(`✅ ${teacherName}'s application approved.`); fetchAll()
   }
