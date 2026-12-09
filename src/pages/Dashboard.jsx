@@ -2861,25 +2861,23 @@ function AuditTab({ logs, allUsers }) {
       {filtered.length === 0 ? (
         <Empty text={selectedUser ? `No admin actions found on ${selectedUser.full_name}'s account.` : 'No audit logs found.'} />
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-          {filtered.map(l => {
-            const { bg, color } = actionColor(l.action)
-            return (
-              <div key={l.id} style={{ background: '#fff', borderRadius: '10px', padding: '12px 16px', border: '1px solid #E2E8F0', display: 'flex', alignItems: 'flex-start', gap: '1rem', flexWrap: 'wrap' }}>
-                <span style={{ fontSize: '12px', padding: '3px 10px', borderRadius: '20px', fontWeight: '700', background: bg, color, flexShrink: 0, whiteSpace: 'nowrap', marginTop: '2px' }}>{l.action}</span>
-                <div style={{ flex: 1, minWidth: '150px' }}>
-                  <div style={{ fontSize: '13px', color: '#374151' }}>
-                    {l.target_type && <span style={{ textTransform: 'capitalize', fontWeight: '500' }}>{l.target_type}</span>}
-                    {l.details && <span style={{ color: '#64748B' }}> · {l.details}</span>}
-                  </div>
-                </div>
-                <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                  <div style={{ fontSize: '13px', color: '#6D28D9', fontWeight: '600' }}>{l.admins?.full_name || 'Admin'}</div>
-                  <div style={{ fontSize: '12px', color: '#94A3B8', marginTop: '2px' }}>{new Date(l.created_at).toLocaleString()}</div>
-                </div>
-              </div>
-            )
-          })}
+        <div style={tableWrap}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '820px' }}>
+            <thead><tr><th style={tTh}>Action</th><th style={tTh}>Target / Details</th><th style={tTh}>Admin</th><th style={{ ...tTh, textAlign: 'right' }}>Time</th></tr></thead>
+            <tbody>
+              {filtered.map(l => {
+                const { bg, color } = actionColor(l.action)
+                return (
+                <tr key={l.id}>
+                  <td style={tTd}><span style={{ fontSize: '12px', padding: '3px 10px', borderRadius: '20px', fontWeight: '700', background: bg, color, whiteSpace: 'nowrap' }}>{l.action}</span></td>
+                  <td style={tTd}>{l.target_type && <span style={{ textTransform: 'capitalize', fontWeight: '500' }}>{l.target_type}</span>}{l.details && <span style={{ color: '#64748B' }}> · {l.details}</span>}</td>
+                  <td style={{ ...tTd, color: '#6D28D9', fontWeight: '600' }}>{l.admins?.full_name || 'Admin'}</td>
+                  <td style={{ ...tTd, textAlign: 'right', color: '#94A3B8' }}>{new Date(l.created_at).toLocaleString()}</td>
+                </tr>
+                )
+              })}
+            </tbody>
+          </table>
         </div>
       )}
     </div>
@@ -2937,26 +2935,27 @@ function ContactFlagsTab({ flags, allUsers }) {
       </div>
       {offenders.length === 0 ? (
         <div style={{ padding: '2.5rem', textAlign: 'center', color: '#64748B', border: '1px dashed #E2E8F0', borderRadius: '12px' }}>No blocked contact-sharing attempts yet. 🎉</div>
-      ) : offenders.map(o => {
-        const who = nameOf(o.uid)
-        const hot = o.count >= 3
-        return (
-          <div key={o.uid} style={{ border: '1px solid #E2E8F0', borderRadius: '12px', marginBottom: '12px', overflow: 'hidden' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px', background: hot ? '#FEF2F2' : '#F8FAFC', borderBottom: '1px solid #E2E8F0' }}>
-              <div style={{ fontSize: '14px', fontWeight: '700', color: '#0B0B0B' }}>{who.name}{who.role && <span style={{ fontSize: '11px', fontWeight: '600', color: '#64748B' }}> · {who.role}</span>}</div>
-              <span style={{ fontSize: '12px', fontWeight: '800', color: hot ? '#B91C1C' : '#854D0E', background: hot ? '#FEE2E2' : '#FEF9C3', padding: '2px 10px', borderRadius: '20px' }}>{o.count} attempt{o.count !== 1 ? 's' : ''}</span>
-            </div>
-            <div>
-              {o.list.slice(0, 20).map(f => (
-                <div key={f.id} style={{ padding: '8px 16px', borderBottom: '1px solid #F1F5F9', fontSize: '13px', color: '#334155', display: 'flex', justifyContent: 'space-between', gap: '12px' }}>
-                  <span style={{ flex: 1, wordBreak: 'break-word' }}>&ldquo;{f.content}&rdquo;</span>
-                  <span style={{ fontSize: '11px', color: '#94A3B8', whiteSpace: 'nowrap' }}>{f.created_at ? new Date(f.created_at).toLocaleString() : ''}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )
-      })}
+      ) : (
+        <div style={tableWrap}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '820px' }}>
+            <thead><tr><th style={tTh}>User</th><th style={tTh}>Attempts</th><th style={tTh}>Flagged content</th><th style={{ ...tTh, textAlign: 'right' }}>When</th></tr></thead>
+            <tbody>
+              {offenders.flatMap(o => {
+                const who = nameOf(o.uid)
+                const hot = o.count >= 3
+                return o.list.slice(0, 20).map((f, idx) => (
+                  <tr key={f.id} style={{ background: hot ? '#FEF2F2' : 'transparent' }}>
+                    <td style={tTd}>{idx === 0 ? <span style={{ fontWeight: '700' }}>{who.name}{who.role && <span style={{ fontSize: '11px', fontWeight: '600', color: '#64748B' }}> · {who.role}</span>}</span> : <span style={{ color: '#CBD5E1' }}>↳</span>}</td>
+                    <td style={tTd}>{idx === 0 ? <span style={{ fontSize: '12px', fontWeight: '800', color: hot ? '#B91C1C' : '#854D0E', background: hot ? '#FEE2E2' : '#FEF9C3', padding: '2px 10px', borderRadius: '20px' }}>{o.count}</span> : ''}</td>
+                    <td style={{ ...tTd, maxWidth: '420px', whiteSpace: 'normal' }}>&ldquo;{f.content}&rdquo;</td>
+                    <td style={{ ...tTd, textAlign: 'right', color: '#94A3B8', whiteSpace: 'nowrap' }}>{f.created_at ? new Date(f.created_at).toLocaleString() : ''}</td>
+                  </tr>
+                ))
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   )
 }
@@ -3495,21 +3494,23 @@ function RegistrationsTab({ teachers, allUsers }) {
       )}
       <div style={{ fontSize: '13px', color: '#64748B' }}>{list.length} {role}{list.length !== 1 ? 's' : ''}</div>
       {list.length === 0 ? <Empty text="None in this group." /> : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          {list.map(item => {
-            const prof = role === 'teacher' ? (item.profiles || {}) : item
-            return (
-              <div key={item.id} style={{ background: '#fff', borderRadius: '12px', border: '1px solid #E2E8F0', padding: '1rem 1.25rem', display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                <AdminAvatar name={prof.full_name} url={prof.avatar_url} size={40} />
-                <div style={{ flex: 1 }}>
-                  <div style={{ fontSize: '14px', fontWeight: '700' }}>{prof.full_name || '(no name)'}</div>
-                  <div style={{ fontSize: '12px', color: '#64748B' }}>{prof.email}{prof.city ? ' · ' + prof.city : ''}</div>
-                </div>
-                {role === 'teacher' && <RegStageBadge stage={stageOfTeacher(item)} />}
-                {role === 'teacher' && <button onClick={() => openReg(item.id)} style={{ padding: '7px 16px', background: '#F5F3FF', color: '#6D28D9', border: '1px solid #DDD6FE', borderRadius: '8px', fontSize: '13px', cursor: 'pointer', fontWeight: '700' }}>View ↗</button>}
-              </div>
-            )
-          })}
+        <div style={tableWrap}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '720px' }}>
+            <thead><tr><th style={tTh}>Name</th><th style={tTh}>Email / City</th>{role === 'teacher' && <th style={tTh}>Stage</th>}{role === 'teacher' && <th style={{ ...tTh, textAlign: 'right' }}>Review</th>}</tr></thead>
+            <tbody>
+              {list.map(item => {
+                const prof = role === 'teacher' ? (item.profiles || {}) : item
+                return (
+                <tr key={item.id}>
+                  <td style={tTd}><div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}><AdminAvatar name={prof.full_name} url={prof.avatar_url} size={34} /><span style={{ fontWeight: '700' }}>{prof.full_name || '(no name)'}</span></div></td>
+                  <td style={tTd}>{prof.email}{prof.city ? ' · ' + prof.city : ''}</td>
+                  {role === 'teacher' && <td style={tTd}><RegStageBadge stage={stageOfTeacher(item)} /></td>}
+                  {role === 'teacher' && <td style={{ ...tTd, textAlign: 'right' }}><button onClick={() => openReg(item.id)} style={tBtn}>View ↗</button></td>}
+                </tr>
+                )
+              })}
+            </tbody>
+          </table>
         </div>
       )}
     </div>
