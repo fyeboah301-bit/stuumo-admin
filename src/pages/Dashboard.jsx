@@ -318,6 +318,10 @@ function ApplicationDetail({ teacher, onApprove, onReject, onReviewDoc, onReview
     setDocs(d || []); setCerts(c || []); setVideos(v || []); setPortfolio(p || [])
     if (pr) setProfileRow(prev => ({ ...(prev || {}), ...pr }))
   }
+  const reviewVideo = async (id, status) => {
+    await supabase.from('pitch_videos').update({ status }).eq('id', id)
+    await loadAll()
+  }
   useEffect(() => {
     const go = async () => {
       await loadAll()
@@ -450,14 +454,22 @@ function ApplicationDetail({ teacher, onApprove, onReject, onReviewDoc, onReview
       <PayoutInfo teacher={teacher} />
 
       {videos.length > 0 && (
-        <DrawerSection title={`Pitch Videos (${videos.length})`}>
-          {videos.map(v => (
-            <div key={v.id} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '9px 12px', background: '#F8FAFC', borderRadius: '8px', border: '1px solid #E2E8F0', marginBottom: '6px' }}>
+        <DrawerSection title={`Introductory Video (${videos.length})`}>
+          {videos.map(v => {
+            const st = v.status || 'pending'
+            const pill = st === 'approved' ? { bg: '#DCFCE7', c: '#166534', t: 'Approved' } : st === 'declined' ? { bg: '#FEE2E2', c: '#991B1B', t: 'Declined' } : { bg: '#FEF9C3', c: '#854D0E', t: 'Pending' }
+            return (
+            <div key={v.id} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '9px 12px', background: '#F8FAFC', borderRadius: '8px', border: '1px solid #E2E8F0', marginBottom: '6px', flexWrap: 'wrap' }}>
               <span style={{ fontSize: '18px' }}>🎬</span>
-              <div style={{ flex: 1 }}><div style={{ fontSize: '13px', fontWeight: '600', color: '#111' }}>{v.title}</div></div>
+              <div style={{ flex: 1, minWidth: '120px' }}>
+                <div style={{ fontSize: '13px', fontWeight: '600', color: '#111' }}>{v.title}</div>
+                <span style={{ display: 'inline-block', marginTop: '4px', fontSize: '11px', fontWeight: '700', padding: '2px 9px', borderRadius: '50px', background: pill.bg, color: pill.c }}>{pill.t}</span>
+              </div>
               <ViewFileBtn url={v.video_url} name={v.title} label="Play" />
+              {st !== 'approved' && <button onClick={() => reviewVideo(v.id, 'approved')} style={{ ...btnGreen, padding: '6px 10px' }}>Approve</button>}
+              {st !== 'declined' && <button onClick={() => reviewVideo(v.id, 'declined')} style={{ ...btnRed, padding: '6px 10px' }}>Decline</button>}
             </div>
-          ))}
+          )})}
         </DrawerSection>
       )}
 
