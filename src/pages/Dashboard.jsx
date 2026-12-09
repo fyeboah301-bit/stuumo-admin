@@ -1432,27 +1432,31 @@ function CertificatesTab({ certificates, onUpdate, onRefresh, setMessage, log, t
 
       <div style={{ fontSize: '13px', color: '#64748B' }}>{filtered.length} certificate{filtered.length !== 1 ? 's' : ''} to review</div>
 
-      {filtered.length === 0 ? <Empty text="No certificates match filters." /> : filtered.map(cert => {
-        const isExpanded = true
-        return (
-          <div key={cert.id} style={{ background: '#fff', borderRadius: '12px', border: `1px solid ${selected.has(cert.id) ? '#C4B5FD' : '#E2E8F0'}`, overflow: 'hidden', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', padding: '1.25rem 1.5rem', flexWrap: 'wrap' }}>
-              {cert.status === 'pending' && <input type="checkbox" checked={selected.has(cert.id)} onChange={e => { e.stopPropagation(); toggle(cert.id) }} onClick={e => e.stopPropagation()} style={{ width: '16px', height: '16px', cursor: 'pointer', flexShrink: 0 }} />}
-              <div style={{ flex: 1, minWidth: '200px' }}>
-                <div style={{ fontSize: '15px', fontWeight: '600', marginBottom: '4px', color: '#111' }}>{cert.certificate_name}</div>
-                <div style={{ fontSize: '13px', color: '#64748B' }}>👩‍🏫 {cert.teachers?.profiles?.full_name} · {cert.certificate_type === 'academic' ? '🎓 Academic' : '📋 Teaching'}{cert.education_level ? ` · 🏷️ ${cert.education_level}` : ''} · {new Date(cert.uploaded_at).toLocaleDateString()}</div>
-              </div>
-              <StatusBadge status={cert.status} />
-              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-                <ViewFileBtn url={cert.file_url} name={cert.certificate_name} label="📄 View certificate" />
-                {cert.status !== 'approved' && <button onClick={() => { onUpdate(cert.id, 'approved') }} style={btnGreen}>✓ Approve</button>}
-                {cert.status !== 'declined' && <button onClick={() => { onUpdate(cert.id, 'declined') }} style={btnRed}>✗ Decline</button>}
-                {cert.status !== 'pending' && <button onClick={() => { onUpdate(cert.id, 'pending') }} style={btnYellow}>Reset to pending</button>}
-              </div>
-            </div>
-          </div>
-        )
-      })}
+      {filtered.length === 0 ? <Empty text="No certificates match filters." /> : (
+        <div style={tableWrap}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '920px' }}>
+            <thead><tr><th style={{ ...tTh, width: '34px' }}></th><th style={tTh}>Certificate</th><th style={tTh}>Teacher</th><th style={tTh}>Type</th><th style={tTh}>Uploaded</th><th style={tTh}>Status</th><th style={{ ...tTh, textAlign: 'right' }}>Actions</th></tr></thead>
+            <tbody>
+              {filtered.map(cert => (
+                <tr key={cert.id} style={{ background: selected.has(cert.id) ? '#F5F3FF' : 'transparent' }}>
+                  <td style={{ ...tTd, textAlign: 'center' }}>{cert.status === 'pending' && <input type="checkbox" checked={selected.has(cert.id)} onChange={() => toggle(cert.id)} />}</td>
+                  <td style={{ ...tTd, fontWeight: '600' }}>{cert.certificate_name}</td>
+                  <td style={tTd}>{cert.teachers?.profiles?.full_name || '-'}</td>
+                  <td style={tTd}>{cert.certificate_type === 'academic' ? '🎓 Academic' : '📋 Teaching'}{cert.education_level ? ' · ' + cert.education_level : ''}</td>
+                  <td style={tTd}>{new Date(cert.uploaded_at).toLocaleDateString()}</td>
+                  <td style={tTd}><StatusBadge status={cert.status} /></td>
+                  <td style={{ ...tTd, textAlign: 'right', whiteSpace: 'nowrap' }}>
+                    <span style={{ marginRight: '4px' }}><ViewFileBtn url={cert.file_url} name={cert.certificate_name} label="View" /></span>
+                    {cert.status !== 'approved' && <button onClick={() => onUpdate(cert.id, 'approved')} style={{ ...btnGreen, padding: '6px 10px', marginRight: '4px' }}>Approve</button>}
+                    {cert.status !== 'declined' && <button onClick={() => onUpdate(cert.id, 'declined')} style={{ ...btnRed, padding: '6px 10px', marginRight: '4px' }}>Decline</button>}
+                    {cert.status !== 'pending' && <button onClick={() => onUpdate(cert.id, 'pending')} style={{ ...btnYellow, padding: '6px 10px' }}>Reset</button>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   )
 }
@@ -1610,26 +1614,29 @@ function DocumentsTab({ documents, onUpdate, onRefresh, setMessage, log, teacher
 
       <div style={{ fontSize: '13px', color: '#64748B' }}>{filtered.length} document{filtered.length !== 1 ? 's' : ''} to review</div>
 
-      {filtered.length === 0 ? <Empty text="No documents match filters." /> : filtered.map(doc => {
-        const isExpanded = true
-        return (
-          <div key={doc.id} style={{ background: '#fff', borderRadius: '12px', border: `1px solid #E2E8F0`, overflow: 'hidden', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', padding: '1.25rem 1.5rem', flexWrap: 'wrap' }}>
-              <div style={{ flex: 1, minWidth: '200px' }}>
-                <div style={{ fontSize: '15px', fontWeight: '600', marginBottom: '4px', color: '#111' }}>{doc.document_type}</div>
-                <div style={{ fontSize: '13px', color: '#64748B' }}>👩‍🏫 {doc.profiles?.full_name} · {new Date(doc.uploaded_at).toLocaleDateString()}</div>
-              </div>
-              <StatusBadge status={doc.status} />
-              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-                <DocViewBtn fileUrl={doc.file_url} name={doc.document_type} label="📄 View document" />
-                {doc.status !== 'approved' && <button onClick={() => { onUpdate(doc.id, 'approved') }} style={btnGreen}>✓ Approve</button>}
-                {doc.status !== 'declined' && <button onClick={() => { onUpdate(doc.id, 'declined') }} style={btnRed}>✗ Decline</button>}
-                {doc.status !== 'pending' && <button onClick={() => { onUpdate(doc.id, 'pending') }} style={btnYellow}>Reset to pending</button>}
-              </div>
-            </div>
-          </div>
-        )
-      })}
+      {filtered.length === 0 ? <Empty text="No documents match filters." /> : (
+        <div style={tableWrap}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '820px' }}>
+            <thead><tr><th style={tTh}>Document</th><th style={tTh}>Teacher</th><th style={tTh}>Uploaded</th><th style={tTh}>Status</th><th style={{ ...tTh, textAlign: 'right' }}>Actions</th></tr></thead>
+            <tbody>
+              {filtered.map(doc => (
+                <tr key={doc.id}>
+                  <td style={{ ...tTd, fontWeight: '600' }}>{doc.document_type}</td>
+                  <td style={tTd}>{doc.profiles?.full_name || '-'}</td>
+                  <td style={tTd}>{new Date(doc.uploaded_at).toLocaleDateString()}</td>
+                  <td style={tTd}><StatusBadge status={doc.status} /></td>
+                  <td style={{ ...tTd, textAlign: 'right', whiteSpace: 'nowrap' }}>
+                    <span style={{ marginRight: '4px' }}><DocViewBtn fileUrl={doc.file_url} name={doc.document_type} label="View" /></span>
+                    {doc.status !== 'approved' && <button onClick={() => onUpdate(doc.id, 'approved')} style={{ ...btnGreen, padding: '6px 10px', marginRight: '4px' }}>Approve</button>}
+                    {doc.status !== 'declined' && <button onClick={() => onUpdate(doc.id, 'declined')} style={{ ...btnRed, padding: '6px 10px', marginRight: '4px' }}>Decline</button>}
+                    {doc.status !== 'pending' && <button onClick={() => onUpdate(doc.id, 'pending')} style={{ ...btnYellow, padding: '6px 10px' }}>Reset</button>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   )
 }
