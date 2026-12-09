@@ -385,6 +385,19 @@ function ApplicationDetail({ teacher, onApprove, onReject }) {
         </button>
       </div>
 
+      <DrawerSection title="Profile photo">
+        {teacher.profiles?.avatar_url ? (
+          <div>
+            <a href={teacher.profiles.avatar_url} target="_blank" rel="noreferrer" style={{ display: 'inline-block' }}>
+              <img src={teacher.profiles.avatar_url} alt="Profile" style={{ width: '150px', height: '150px', borderRadius: '12px', objectFit: 'cover', border: '1px solid #E2E8F0', cursor: 'zoom-in' }} />
+            </a>
+            <div style={{ fontSize: '12px', color: '#64748B', marginTop: '6px' }}>Click the photo to open it full size in a new tab.</div>
+          </div>
+        ) : (
+          <div style={{ fontSize: '13px', color: '#991B1B', fontWeight: '600' }}>⚠️ No profile photo uploaded.</div>
+        )}
+      </DrawerSection>
+
       <DrawerSection title="Personal info">
         <InfoRow label="Email" value={teacher.profiles?.email} />
         <InfoRow label="Phone" value={teacher.profiles?.phone} />
@@ -1252,22 +1265,62 @@ function OverviewTab({ stats, bookings, teachers, pendingApplications, pendingPa
 function ApplicationsTab({ teachers, allUsers, onApprove, onReject }) {
   const [filter, setFilter] = useState('pending')
   const [selectedTeacher, setSelectedTeacher] = useState(null)
-  const filtered = teachers.filter(t => filter === 'all' ? true : t.application_status === filter)
+  const [search, setSearch] = useState('')
+  const [dateFrom, setDateFrom] = useState('')
+  const [dateTo, setDateTo] = useState('')
+
   const counts = { pending: teachers.filter(t => t.application_status === 'pending').length, approved: teachers.filter(t => t.application_status === 'approved').length, rejected: teachers.filter(t => t.application_status === 'rejected').length }
+
+  const filtered = teachers.filter(t => {
+    if (filter !== 'all' && t.application_status !== filter) return false
+    if (search.trim()) {
+      const q = search.trim().toLowerCase()
+      const hay = [t.profiles?.full_name, t.profiles?.email, t.profiles?.phone, t.ghana_card_number].filter(Boolean).join(' ').toLowerCase()
+      if (!hay.includes(q)) return false
+    }
+    if (dateFrom || dateTo) {
+      if (!t.application_submitted_at) return false
+      const d = new Date(t.application_submitted_at)
+      if (dateFrom && d < new Date(dateFrom)) return false
+      if (dateTo) { const end = new Date(dateTo); end.setHours(23, 59, 59, 999); if (d > end) return false }
+    }
+    return true
+  })
+
+  // Full-page view of a single application
+  if (selectedTeacher) {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+        <button onClick={() => setSelectedTeacher(null)} style={{ alignSelf: 'flex-start', padding: '8px 16px', background: '#fff', color: '#334155', border: '1px solid #E2E8F0', borderRadius: '8px', fontSize: '13px', cursor: 'pointer', fontFamily: 'inherit', fontWeight: '700' }}>← Back to applications</button>
+        <div style={{ background: '#fff', borderRadius: '12px', padding: '1.5rem', border: '1px solid #E2E8F0' }}>
+          <ApplicationDetail teacher={selectedTeacher} onApprove={(...args) => { onApprove(...args); setSelectedTeacher(null) }} onReject={(...args) => { onReject(...args); setSelectedTeacher(null) }} />
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-      <DetailDrawer open={!!selectedTeacher} onClose={() => setSelectedTeacher(null)} title="Application Review" subtitle={selectedTeacher?.profiles?.full_name}>
-        {selectedTeacher && <ApplicationDetail teacher={selectedTeacher} onApprove={(...args) => { onApprove(...args); setSelectedTeacher(null) }} onReject={(...args) => { onReject(...args); setSelectedTeacher(null) }} />}
-      </DetailDrawer>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1rem' }}>
         {[['⏳','Pending',counts.pending,'#854D0E'],['✅','Approved',counts.approved,'#166534'],['❌','Rejected',counts.rejected,'#991B1B']].map(([icon,label,value,color]) => <StatCard key={label} icon={icon} label={label} value={value} color={color} />)}
       </div>
+
       <div style={{ display: 'flex', gap: '4px', background: '#fff', padding: '4px', borderRadius: '8px', border: '1px solid #E2E8F0', width: 'fit-content' }}>
         {[['pending','Pending'],['approved','Approved'],['rejected','Rejected'],['all','All']].map(([key,label]) => (
           <button key={key} onClick={() => setFilter(key)} style={{ padding: '7px 18px', border: 'none', borderRadius: '6px', fontSize: '13px', cursor: 'pointer', fontFamily: 'inherit', background: filter === key ? '#6D28D9' : 'transparent', color: filter === key ? '#fff' : '#64748B', fontWeight: filter === key ? '700' : '400' }}>{label}</button>
         ))}
       </div>
+
+      <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
+        <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name, email, phone, ID number…" style={{ flex: 1, minWidth: '220px', padding: '9px 14px', border: '1px solid #CBD5E1', borderRadius: '8px', fontSize: '14px', fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box' }} />
+        <label style={{ fontSize: '12px', color: '#64748B', display: 'flex', alignItems: 'center', gap: '6px' }}>From <input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} style={{ padding: '8px 10px', border: '1px solid #CBD5E1', borderRadius: '8px', fontSize: '13px', fontFamily: 'inherit' }} /></label>
+        <label style={{ fontSize: '12px', color: '#64748B', display: 'flex', alignItems: 'center', gap: '6px' }}>To <input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} style={{ padding: '8px 10px', border: '1px solid #CBD5E1', borderRadius: '8px', fontSize: '13px', fontFamily: 'inherit' }} /></label>
+        {(search || dateFrom || dateTo) && <button onClick={() => { setSearch(''); setDateFrom(''); setDateTo('') }} style={{ padding: '8px 12px', background: '#fff', color: '#64748B', border: '1px solid #E2E8F0', borderRadius: '8px', fontSize: '13px', cursor: 'pointer', fontFamily: 'inherit' }}>Clear</button>}
+        <button onClick={() => exportCSV(filtered.map(t => ({ name: t.profiles?.full_name, email: t.profiles?.email, phone: t.profiles?.phone, id_number: t.ghana_card_number, city: t.profiles?.city, country: t.profiles?.country, status: t.application_status, experience: t.years_experience, hourly_rate: t.hourly_rate, subjects: t.subjects?.join(', '), submitted: t.application_submitted_at })), 'applications.csv')} style={btnExport}>⬇ CSV</button>
+      </div>
+
       <div style={{ fontSize: '13px', color: '#64748B' }}>{filtered.length} application{filtered.length !== 1 ? 's' : ''}</div>
+
       {filtered.length === 0 ? <Empty text={filter === 'pending' ? '🎉 No pending applications.' : 'No applications found.'} /> : filtered.map(teacher => (
         <div key={teacher.id} style={{ background: '#fff', borderRadius: '12px', padding: '1.25rem 1.5rem', border: `1px solid ${teacher.application_status === 'pending' ? '#C4B5FD' : '#E2E8F0'}`, boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: '1rem', flexWrap: 'wrap' }}>
