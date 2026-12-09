@@ -81,7 +81,7 @@ function FilterBar({ filters, onChange, onClear }) {
               {f.options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
           ) : f.type === 'date' ? (
-            <input type="date" value={f.value} onChange={e => onChange(f.key, e.target.value)} style={{ padding: '7px 10px', background: '#fff', border: '1px solid #CBD5E1', borderRadius: '6px', fontSize: '13px', color: '#111', fontFamily: 'inherit', outline: 'none' }} />
+            <input type="date" min="2000-01-01" max="2100-12-31" value={f.value} onChange={e => onChange(f.key, e.target.value)} style={{ padding: '7px 10px', background: '#fff', border: '1px solid #CBD5E1', borderRadius: '6px', fontSize: '13px', color: '#111', fontFamily: 'inherit', outline: 'none' }} />
           ) : (
             <input type={f.type || 'text'} value={f.value} onChange={e => onChange(f.key, e.target.value)} placeholder={f.placeholder || ''} style={{ padding: '7px 10px', background: '#fff', border: '1px solid #CBD5E1', borderRadius: '6px', fontSize: '13px', color: '#111', fontFamily: 'inherit', outline: 'none', width: f.width || '120px' }} />
           )}
@@ -781,7 +781,7 @@ function SessionDetail({ session, enrollmentCount, onUpdate }) {
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <div><label style={formLbl}>Title</label><input style={formInp} value={editForm.title} onChange={e => setEditForm(f => ({ ...f, title: e.target.value }))} /></div>
             <div><label style={formLbl}>Subject</label><input style={formInp} value={editForm.subject} onChange={e => setEditForm(f => ({ ...f, subject: e.target.value }))} /></div>
-            <div><label style={formLbl}>Date</label><input type="date" style={formInp} value={editForm.session_date} onChange={e => setEditForm(f => ({ ...f, session_date: e.target.value }))} /></div>
+            <div><label style={formLbl}>Date</label><input type="date" style={formInp} min="1900-01-01" max="2100-12-31" value={editForm.session_date} onChange={e => setEditForm(f => ({ ...f, session_date: e.target.value }))} /></div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
               <div><label style={formLbl}>Start time</label><input type="time" style={formInp} value={editForm.start_time} onChange={e => setEditForm(f => ({ ...f, start_time: e.target.value }))} /></div>
               <div><label style={formLbl}>End time</label><input type="time" style={formInp} value={editForm.end_time} onChange={e => setEditForm(f => ({ ...f, end_time: e.target.value }))} /></div>
@@ -1275,8 +1275,8 @@ function ApplicationsTab({ teachers, allUsers, onApprove, onReject, onReviewDoc,
 
       <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
         <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name, email, phone, ID number…" style={{ flex: 1, minWidth: '220px', padding: '9px 14px', border: '1px solid #CBD5E1', borderRadius: '8px', fontSize: '14px', fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box' }} />
-        <label style={{ fontSize: '12px', color: '#64748B', display: 'flex', alignItems: 'center', gap: '6px' }}>From <input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} style={{ padding: '8px 10px', border: '1px solid #CBD5E1', borderRadius: '8px', fontSize: '13px', fontFamily: 'inherit' }} /></label>
-        <label style={{ fontSize: '12px', color: '#64748B', display: 'flex', alignItems: 'center', gap: '6px' }}>To <input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} style={{ padding: '8px 10px', border: '1px solid #CBD5E1', borderRadius: '8px', fontSize: '13px', fontFamily: 'inherit' }} /></label>
+        <label style={{ fontSize: '12px', color: '#64748B', display: 'flex', alignItems: 'center', gap: '6px' }}>From <input type="date" min="2000-01-01" max="2100-12-31" value={dateFrom} onChange={e => setDateFrom(e.target.value)} style={{ padding: '8px 10px', border: '1px solid #CBD5E1', borderRadius: '8px', fontSize: '13px', fontFamily: 'inherit' }} /></label>
+        <label style={{ fontSize: '12px', color: '#64748B', display: 'flex', alignItems: 'center', gap: '6px' }}>To <input type="date" min="2000-01-01" max="2100-12-31" value={dateTo} onChange={e => setDateTo(e.target.value)} style={{ padding: '8px 10px', border: '1px solid #CBD5E1', borderRadius: '8px', fontSize: '13px', fontFamily: 'inherit' }} /></label>
         {(search || dateFrom || dateTo) && <button onClick={() => { setSearch(''); setDateFrom(''); setDateTo('') }} style={{ padding: '8px 12px', background: '#fff', color: '#64748B', border: '1px solid #E2E8F0', borderRadius: '8px', fontSize: '13px', cursor: 'pointer', fontFamily: 'inherit' }}>Clear</button>}
         <button disabled={selected.length === 0} onClick={openSelected} style={{ ...btnExport, opacity: selected.length === 0 ? 0.5 : 1, cursor: selected.length === 0 ? 'not-allowed' : 'pointer' }}>Open selected{selected.length ? ' (' + selected.length + ')' : ''} ↗</button>
         <button onClick={() => exportCSV(filtered.map(t => ({ name: t.profiles?.full_name, email: t.profiles?.email, phone: t.profiles?.phone, id_number: t.ghana_card_number, city: t.profiles?.city, country: t.profiles?.country, status: t.application_status, experience: t.years_experience, hourly_rate: t.hourly_rate, subjects: t.subjects?.join(', '), submitted: t.application_submitted_at })), 'applications.csv')} style={btnExport}>⬇ CSV</button>
@@ -2030,7 +2030,7 @@ function SessionsTab({ sessions, enrollCounts, onToggle, onUpdate, onCreate, tea
               <div><label style={formLbl}>Title *</label><input style={formInp} placeholder="e.g. Advanced Maths — WASSCE Prep" value={createForm.title} onChange={e => setCreateForm(f => ({ ...f, title: e.target.value }))} required /></div>
               <div><label style={formLbl}>Subject</label><input style={formInp} placeholder="e.g. Mathematics" value={createForm.subject} onChange={e => setCreateForm(f => ({ ...f, subject: e.target.value }))} /></div>
             </div>
-            <div><label style={formLbl}>Date *</label><input type="date" style={formInp} value={createForm.session_date} onChange={e => setCreateForm(f => ({ ...f, session_date: e.target.value }))} required /></div>
+            <div><label style={formLbl}>Date *</label><input type="date" style={formInp} min={new Date().toISOString().split('T')[0]} max="2100-12-31" value={createForm.session_date} onChange={e => setCreateForm(f => ({ ...f, session_date: e.target.value }))} required /></div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
               <div><label style={formLbl}>Start time *</label><input type="time" style={formInp} value={createForm.start_time} onChange={e => setCreateForm(f => ({ ...f, start_time: e.target.value }))} required /></div>
               <div><label style={formLbl}>End time *</label><input type="time" style={formInp} value={createForm.end_time} onChange={e => setCreateForm(f => ({ ...f, end_time: e.target.value }))} required /></div>
@@ -3484,9 +3484,9 @@ function RegistrationsTab({ teachers, allUsers }) {
         </div>
         <div style={{ display: 'flex', gap: '6px', alignItems: 'center', fontSize: '12px', color: '#64748B' }}>
           <span>From</span>
-          <input type="date" value={customFrom} onChange={e => { setCustomFrom(e.target.value); setPeriod('all') }} style={{ padding: '6px 8px', border: '1px solid #E2E8F0', borderRadius: '6px', fontSize: '12px', fontFamily: 'inherit' }} />
+          <input type="date" min="2000-01-01" max="2100-12-31" value={customFrom} onChange={e => { setCustomFrom(e.target.value); setPeriod('all') }} style={{ padding: '6px 8px', border: '1px solid #E2E8F0', borderRadius: '6px', fontSize: '12px', fontFamily: 'inherit' }} />
           <span>To</span>
-          <input type="date" value={customTo} onChange={e => { setCustomTo(e.target.value); setPeriod('all') }} style={{ padding: '6px 8px', border: '1px solid #E2E8F0', borderRadius: '6px', fontSize: '12px', fontFamily: 'inherit' }} />
+          <input type="date" min="2000-01-01" max="2100-12-31" value={customTo} onChange={e => { setCustomTo(e.target.value); setPeriod('all') }} style={{ padding: '6px 8px', border: '1px solid #E2E8F0', borderRadius: '6px', fontSize: '12px', fontFamily: 'inherit' }} />
           {(customFrom || customTo) && <button onClick={() => { setCustomFrom(''); setCustomTo('') }} style={{ background: 'none', border: 'none', color: '#6D28D9', cursor: 'pointer', fontSize: '12px', fontWeight: '700' }}>Clear</button>}
         </div>
         <button onClick={exportCurrent} style={{ padding: '7px 14px', background: '#F1F5F9', color: '#374151', border: '1px solid #E2E8F0', borderRadius: '8px', fontSize: '13px', cursor: 'pointer', fontWeight: '700', fontFamily: 'inherit' }}>⬇ Download CSV</button>
@@ -3758,7 +3758,7 @@ function DocumentEditView({ param, embedded }) {
                   <div><label style={fLbl}>Full name</label><input style={formInp} value={bioForm.full_name} onChange={e => setBioForm(f => ({ ...f, full_name: e.target.value }))} /></div>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                     <div><label style={fLbl}>Phone</label><input style={formInp} value={bioForm.phone} onChange={e => setBioForm(f => ({ ...f, phone: e.target.value }))} /></div>
-                    <div><label style={fLbl}>Date of birth</label><input type="date" style={formInp} value={bioForm.date_of_birth || ''} onChange={e => setBioForm(f => ({ ...f, date_of_birth: e.target.value }))} /></div>
+                    <div><label style={fLbl}>Date of birth</label><input type="date" style={formInp} min="1900-01-01" max={new Date().toISOString().split('T')[0]} value={bioForm.date_of_birth || ''} onChange={e => setBioForm(f => ({ ...f, date_of_birth: e.target.value }))} /></div>
                   </div>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                     <div><label style={fLbl}>City</label><input style={formInp} value={bioForm.city} onChange={e => setBioForm(f => ({ ...f, city: e.target.value }))} /></div>
@@ -3779,7 +3779,7 @@ function DocumentEditView({ param, embedded }) {
                       {['Ghana Card','Passport','National ID','Police Clearance','Background Check',"Driver's License",'Voter ID','Other'].map(t => <option key={t} value={t}>{t}</option>)}
                     </select></div>
                   <div><label style={fLbl}>ID number</label><input style={formInp} value={form.document_number} onChange={e => setForm(f => ({ ...f, document_number: e.target.value }))} placeholder="e.g. GHA-XXXXXXXXX-X" /></div>
-                  <div><label style={fLbl}>Expiry date</label><input type="date" style={formInp} value={form.expiry_date || ''} onChange={e => setForm(f => ({ ...f, expiry_date: e.target.value }))} /></div>
+                  <div><label style={fLbl}>Expiry date</label><input type="date" style={formInp} min="1900-01-01" max="2100-12-31" value={form.expiry_date || ''} onChange={e => setForm(f => ({ ...f, expiry_date: e.target.value }))} /></div>
                 </div>
               )}
               {kind === 'cert' && (
