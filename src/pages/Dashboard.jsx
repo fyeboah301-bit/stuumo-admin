@@ -1105,6 +1105,8 @@ export default function Dashboard() {
   if (appsParam) return (<MultiReviewPage ids={appsParam.split(',').filter(Boolean)} teachers={teachers} onApprove={approveApplication} onReject={rejectApplication} onReviewDoc={reviewDoc} onReviewCert={reviewCert} onApprovePhoto={approvePhoto} onDeclinePhoto={declinePhotoReg} onDeleteDoc={deleteDoc} onDeleteCert={deleteCert} onDeletePhoto={deletePhoto} />)
   const docsParam = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('docs') : null
   if (docsParam) return (<MultiDocEditView params={docsParam.split(',').filter(Boolean)} />)
+  const teacherParam = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('teacher') : null
+  if (teacherParam) return (<TeacherProfilePage teacherId={teacherParam} teachers={teachers} allReviews={reviews} allBookings={bookings} onVerify={updateTeacher} onSuspend={suspendUser} onUpdateProfile={updateUserProfile} onUpdateTeacher={updateTeacherProfile} />)
 
   return (
     <div style={{ minHeight: '100vh', background: '#F8FAFC', fontFamily: 'Tahoma, Geneva, sans-serif', color: '#111', display: 'flex', flexDirection: 'column' }}>
@@ -1672,7 +1674,7 @@ function TeachersTab({ teachers, allReviews, allBookings, onVerify, onSuspend, o
           </div>
           {teacher.profiles?.status === 'suspended' && <StatusBadge status="suspended" />}
           <StatusBadge status={teacher.is_verified ? 'verified' : 'unverified'} />
-          <button onClick={() => setSelected(teacher)} style={{ padding: '7px 16px', background: '#F5F3FF', color: '#6D28D9', border: '1px solid #DDD6FE', borderRadius: '8px', fontSize: '13px', cursor: 'pointer', fontWeight: '700' }}>View →</button>
+          <button onClick={() => window.open('/dashboard?teacher=' + teacher.id, '_blank', 'noopener')} style={{ padding: '7px 16px', background: '#F5F3FF', color: '#6D28D9', border: '1px solid #DDD6FE', borderRadius: '8px', fontSize: '13px', cursor: 'pointer', fontWeight: '700' }}>View ↗</button>
           {teacher.is_verified ? <button onClick={() => onVerify(teacher.id, false)} style={btnRed}>Unverify</button> : <button onClick={() => onVerify(teacher.id, true)} style={btnGreen}>Verify</button>}
           {teacher.profiles?.status === 'suspended'
             ? <button onClick={() => onSuspend(teacher.id, false)} style={btnGreen}>Unblock</button>
@@ -3763,8 +3765,8 @@ function ApplicationReviewPage({ teacherId, teachers, onApprove, onReject, onRev
         {!teacher ? <div style={{ color: '#64748B', padding: '2rem', textAlign: 'center' }}>Loading application...</div> : (
           <div style={{ background: '#fff', borderRadius: '14px', border: '1px solid #E2E8F0', padding: '1.5rem' }}>
             <ApplicationDetail teacher={teacher}
-              onApprove={(...a) => { onApprove(...a); back() }}
-              onReject={(...a) => { onReject(...a); back() }}
+              onApprove={async (...a) => { await onApprove(...a); window.location.href = '/dashboard?teacher=' + a[0] }}
+              onReject={async (...a) => { await onReject(...a); window.location.href = '/dashboard' }}
               onReviewDoc={onReviewDoc} onReviewCert={onReviewCert} onApprovePhoto={onApprovePhoto} onDeclinePhoto={onDeclinePhoto}
               onDeleteDoc={onDeleteDoc} onDeleteCert={onDeleteCert} onDeletePhoto={onDeletePhoto} />
           </div>
@@ -3795,8 +3797,8 @@ function MultiReviewPage({ ids, teachers, onApprove, onReject, onReviewDoc, onRe
         {!teacher ? <div style={{ color: '#64748B', padding: '2rem', textAlign: 'center' }}>Loading application...</div> : (
           <div style={{ background: '#fff', borderRadius: '14px', border: '1px solid #E2E8F0', padding: '1.5rem' }}>
             <ApplicationDetail key={active} teacher={teacher}
-              onApprove={(...a) => { onApprove(...a) }}
-              onReject={(...a) => { onReject(...a) }}
+              onApprove={async (...a) => { await onApprove(...a); window.location.href = '/dashboard?teacher=' + a[0] }}
+              onReject={async (...a) => { await onReject(...a) }}
               onReviewDoc={onReviewDoc} onReviewCert={onReviewCert} onApprovePhoto={onApprovePhoto} onDeclinePhoto={onDeclinePhoto}
               onDeleteDoc={onDeleteDoc} onDeleteCert={onDeleteCert} onDeletePhoto={onDeletePhoto} />
           </div>
@@ -3824,6 +3826,30 @@ function MultiDocEditView({ params }) {
         </div>
       </div>
       <DocumentEditView key={active} param={active} embedded />
+    </div>
+  )
+}
+
+
+function TeacherProfilePage({ teacherId, teachers, allReviews, allBookings, onVerify, onSuspend, onUpdateProfile, onUpdateTeacher }) {
+  const teacher = teachers.find(t => t.id === teacherId)
+  const back = () => { window.location.href = '/dashboard' }
+  return (
+    <div style={{ minHeight: '100vh', background: '#F8FAFC', fontFamily: 'Tahoma, Geneva, sans-serif', color: '#111' }}>
+      <nav style={{ background: '#6D28D9', padding: '0.875rem 1.5rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div style={{ fontFamily: "'Roboto Serif', Georgia, serif", fontSize: '20px', fontWeight: '700', color: '#fff' }}>Stuumo</div>
+          <span style={{ fontSize: '11px', background: '#fff', color: '#6D28D9', padding: '2px 10px', borderRadius: '20px', fontWeight: '700' }}>TEACHER PROFILE</span>
+        </div>
+        <button onClick={back} style={{ padding: '7px 16px', background: 'transparent', border: '1px solid rgba(255,255,255,0.35)', color: '#fff', borderRadius: '6px', fontSize: '13px', cursor: 'pointer' }}>Close</button>
+      </nav>
+      <div style={{ maxWidth: '900px', margin: '0 auto', padding: '1.5rem' }}>
+        {!teacher ? <div style={{ color: '#64748B', padding: '2rem', textAlign: 'center' }}>Loading teacher profile...</div> : (
+          <div style={{ background: '#fff', borderRadius: '14px', border: '1px solid #E2E8F0', padding: '1.5rem' }}>
+            <TeacherDetail teacher={teacher} allReviews={allReviews} allBookings={allBookings} onVerify={onVerify} onSuspend={onSuspend} onUpdateProfile={onUpdateProfile} onUpdateTeacher={onUpdateTeacher} />
+          </div>
+        )}
+      </div>
     </div>
   )
 }
