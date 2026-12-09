@@ -1232,10 +1232,7 @@ function ApplicationsTab({ teachers, allUsers, onApprove, onReject, onReviewDoc,
   const [dateTo, setDateTo] = useState('')
   const [selected, setSelected] = useState([])
 
-  const counts = { pending: teachers.filter(t => t.application_status === 'pending').length, approved: teachers.filter(t => t.application_status === 'approved').length, rejected: teachers.filter(t => t.application_status === 'rejected').length }
-
-  const filtered = teachers.filter(t => {
-    if (filter !== 'all' && t.application_status !== filter) return false
+  const matchSD = (t) => {
     if (search.trim()) {
       const q = search.trim().toLowerCase()
       const hay = [t.profiles?.full_name, t.profiles?.email, t.profiles?.phone, t.ghana_card_number].filter(Boolean).join(' ').toLowerCase()
@@ -1248,7 +1245,10 @@ function ApplicationsTab({ teachers, allUsers, onApprove, onReject, onReviewDoc,
       if (dateTo) { const end = new Date(dateTo); end.setHours(23, 59, 59, 999); if (d > end) return false }
     }
     return true
-  })
+  }
+  const base = teachers.filter(matchSD)
+  const counts = { pending: base.filter(t => t.application_status === 'pending').length, approved: base.filter(t => t.application_status === 'approved').length, rejected: base.filter(t => t.application_status === 'rejected').length }
+  const filtered = base.filter(t => filter === 'all' || t.application_status === filter)
 
   const openApp = (id) => window.open('/dashboard?app=' + id, '_blank', 'noopener')
   const toggleSel = (id) => setSelected(s => s.includes(id) ? s.filter(x => x !== id) : [...s, id])
@@ -2059,9 +2059,9 @@ function PaymentsTab({ payments }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1rem' }}>
-        <StatCard icon="💰" label="Total GMV" value={`GH₵ ${total.toFixed(2)}`} color="#166534" />
-        <StatCard icon="📊" label="Platform commission" value={`GH₵ ${totalCommission.toFixed(2)}`} color="#6D28D9" />
-        <StatCard icon="✅" label="Successful" value={payments.filter(p => p.status === 'success').length} color="#166534" />
+        <StatCard icon="💰" label="Total GMV" value={`GH₵ ${filtered.filter(p => p.status === 'success').reduce((s, p) => s + (p.amount || 0), 0).toFixed(2)}`} color="#166534" />
+        <StatCard icon="📊" label="Platform commission" value={`GH₵ ${filtered.filter(p => p.status === 'success').reduce((s, p) => s + (p.commission_amount || 0), 0).toFixed(2)}`} color="#6D28D9" />
+        <StatCard icon="✅" label="Successful" value={filtered.filter(p => p.status === 'success').length} color="#166534" />
       </div>
       <input style={searchInp} placeholder="Search by reference..." value={search} onChange={e => setSearch(e.target.value)} />
       <FilterBar filters={[
@@ -2163,9 +2163,17 @@ function PayoutsTab({ bookings, onMarkPayout }) {
     if (f.amountMax && (b.teacher_payout || 0) > parseFloat(f.amountMax)) return false
     return true
   })
-  const totalPending = paidBookings.filter(b => b.payout_status === 'pending').reduce((s, b) => s + (b.teacher_payout || 0), 0)
-  const totalPaid = paidBookings.filter(b => b.payout_status === 'paid').reduce((s, b) => s + (b.teacher_payout || 0), 0)
-  const totalCommission = paidBookings.reduce((s, b) => s + (b.commission_amount || 0), 0)
+  const sumBase = paidBookings.filter(b => {
+    if (f.search && !b.teachers?.profiles?.full_name?.toLowerCase().includes(f.search.toLowerCase()) && !b.subject?.toLowerCase().includes(f.search.toLowerCase())) return false
+    if (f.dateFrom && new Date(b.created_at) < new Date(f.dateFrom)) return false
+    if (f.dateTo && new Date(b.created_at) > new Date(f.dateTo + 'T23:59:59')) return false
+    if (f.amountMin && (b.teacher_payout || 0) < parseFloat(f.amountMin)) return false
+    if (f.amountMax && (b.teacher_payout || 0) > parseFloat(f.amountMax)) return false
+    return true
+  })
+  const totalPending = sumBase.filter(b => b.payout_status === 'pending').reduce((s, b) => s + (b.teacher_payout || 0), 0)
+  const totalPaid = sumBase.filter(b => b.payout_status === 'paid').reduce((s, b) => s + (b.teacher_payout || 0), 0)
+  const totalCommission = sumBase.reduce((s, b) => s + (b.commission_amount || 0), 0)
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1rem' }}>
@@ -2218,12 +2226,18 @@ function ReferralsTab({ referrals, onUpdate }) {
     if (f.dateTo && new Date(r.created_at) > new Date(f.dateTo + 'T23:59:59')) return false
     return true
   })
+  const sumBase = referrals.filter(r => {
+    if (f.rewardType !== 'all' && r.reward_type !== f.rewardType) return false
+    if (f.dateFrom && new Date(r.created_at) < new Date(f.dateFrom)) return false
+    if (f.dateTo && new Date(r.created_at) > new Date(f.dateTo + 'T23:59:59')) return false
+    return true
+  })
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1rem' }}>
-        <StatCard icon="🎁" label="Total referrals" value={referrals.length} color="#6D28D9" />
-        <StatCard icon="⏳" label="Pending rewards" value={referrals.filter(r => r.reward_status === 'pending').length} color="#854D0E" />
-        <StatCard icon="✅" label="Paid rewards" value={referrals.filter(r => r.reward_status === 'paid').length} color="#166534" />
+        <StatCard icon="🎁" label="Total referrals" value={sumBase.length} color="#6D28D9" />
+        <StatCard icon="⏳" label="Pending rewards" value={sumBase.filter(r => r.reward_status === 'pending').length} color="#854D0E" />
+        <StatCard icon="✅" label="Paid rewards" value={sumBase.filter(r => r.reward_status === 'paid').length} color="#166534" />
       </div>
       <FilterBar filters={[
         { key: 'status', label: 'Status', type: 'select', value: f.status, options: [{ value: 'all', label: 'All' },{ value: 'pending', label: 'Pending' },{ value: 'paid', label: 'Paid' }] },
@@ -2367,6 +2381,12 @@ function FlagsTab({ flags, onUpdate, onRefresh, setMessage, log }) {
     if (f.dateTo && new Date(fl.created_at) > new Date(f.dateTo + 'T23:59:59')) return false
     return true
   })
+  const sumBase = flags.filter(fl => {
+    if (f.targetType !== 'all' && fl.target_type !== f.targetType) return false
+    if (f.dateFrom && new Date(fl.created_at) < new Date(f.dateFrom)) return false
+    if (f.dateTo && new Date(fl.created_at) > new Date(f.dateTo + 'T23:59:59')) return false
+    return true
+  })
   const pendingFiltered = filtered.filter(fl => fl.status === 'pending')
   const allPendingIds = pendingFiltered.map(fl => fl.id)
   const allSelected = allPendingIds.length > 0 && allPendingIds.every(id => selected.has(id))
@@ -2383,9 +2403,9 @@ function FlagsTab({ flags, onUpdate, onRefresh, setMessage, log }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1rem' }}>
-        <StatCard icon="🚩" label="Pending" value={flags.filter(f => f.status === 'pending').length} color="#991B1B" />
-        <StatCard icon="✅" label="Resolved" value={flags.filter(f => f.status === 'resolved').length} color="#166534" />
-        <StatCard icon="🚫" label="Dismissed" value={flags.filter(f => f.status === 'dismissed').length} color="#64748B" />
+        <StatCard icon="🚩" label="Pending" value={sumBase.filter(fl => fl.status === 'pending').length} color="#991B1B" />
+        <StatCard icon="✅" label="Resolved" value={sumBase.filter(fl => fl.status === 'resolved').length} color="#166534" />
+        <StatCard icon="🚫" label="Dismissed" value={sumBase.filter(fl => fl.status === 'dismissed').length} color="#64748B" />
       </div>
       <FilterBar filters={[
         { key: 'status', label: 'Status', type: 'select', value: f.status, options: [{ value: 'all', label: 'All' },{ value: 'pending', label: 'Pending' },{ value: 'resolved', label: 'Resolved' },{ value: 'dismissed', label: 'Dismissed' }] },
