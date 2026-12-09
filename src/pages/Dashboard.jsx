@@ -1221,6 +1221,7 @@ function ApplicationsTab({ teachers, allUsers, onApprove, onReject, onReviewDoc,
   const [search, setSearch] = useState('')
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
+  const [selected, setSelected] = useState([])
 
   const counts = { pending: teachers.filter(t => t.application_status === 'pending').length, approved: teachers.filter(t => t.application_status === 'approved').length, rejected: teachers.filter(t => t.application_status === 'rejected').length }
 
@@ -1241,6 +1242,10 @@ function ApplicationsTab({ teachers, allUsers, onApprove, onReject, onReviewDoc,
   })
 
   const openApp = (id) => window.open('/dashboard?app=' + id, '_blank', 'noopener')
+  const toggleSel = (id) => setSelected(s => s.includes(id) ? s.filter(x => x !== id) : [...s, id])
+  const allChecked = filtered.length > 0 && filtered.every(t => selected.includes(t.id))
+  const toggleAll = () => setSelected(allChecked ? [] : filtered.map(t => t.id))
+  const openSelected = () => selected.forEach(id => window.open('/dashboard?app=' + id, '_blank', 'noopener'))
 
   const ath = { textAlign: 'left', fontSize: '11px', fontWeight: '700', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.4px', padding: '10px 12px', borderBottom: '2px solid #E2E8F0', whiteSpace: 'nowrap' }
   const atd = { fontSize: '13px', color: '#111', padding: '10px 12px', borderBottom: '1px solid #F1F5F9', verticalAlign: 'middle' }
@@ -1262,6 +1267,7 @@ function ApplicationsTab({ teachers, allUsers, onApprove, onReject, onReviewDoc,
         <label style={{ fontSize: '12px', color: '#64748B', display: 'flex', alignItems: 'center', gap: '6px' }}>From <input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} style={{ padding: '8px 10px', border: '1px solid #CBD5E1', borderRadius: '8px', fontSize: '13px', fontFamily: 'inherit' }} /></label>
         <label style={{ fontSize: '12px', color: '#64748B', display: 'flex', alignItems: 'center', gap: '6px' }}>To <input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} style={{ padding: '8px 10px', border: '1px solid #CBD5E1', borderRadius: '8px', fontSize: '13px', fontFamily: 'inherit' }} /></label>
         {(search || dateFrom || dateTo) && <button onClick={() => { setSearch(''); setDateFrom(''); setDateTo('') }} style={{ padding: '8px 12px', background: '#fff', color: '#64748B', border: '1px solid #E2E8F0', borderRadius: '8px', fontSize: '13px', cursor: 'pointer', fontFamily: 'inherit' }}>Clear</button>}
+        <button disabled={selected.length === 0} onClick={openSelected} style={{ ...btnExport, opacity: selected.length === 0 ? 0.5 : 1, cursor: selected.length === 0 ? 'not-allowed' : 'pointer' }}>Open selected{selected.length ? ' (' + selected.length + ')' : ''} ↗</button>
         <button onClick={() => exportCSV(filtered.map(t => ({ name: t.profiles?.full_name, email: t.profiles?.email, phone: t.profiles?.phone, id_number: t.ghana_card_number, city: t.profiles?.city, country: t.profiles?.country, status: t.application_status, experience: t.years_experience, hourly_rate: t.hourly_rate, subjects: t.subjects?.join(', '), submitted: t.application_submitted_at })), 'applications.csv')} style={btnExport}>⬇ CSV</button>
       </div>
 
@@ -1271,11 +1277,12 @@ function ApplicationsTab({ teachers, allUsers, onApprove, onReject, onReviewDoc,
         <div style={{ background: '#fff', borderRadius: '12px', border: '1px solid #E2E8F0', overflowX: 'auto', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '760px' }}>
             <thead><tr>
-              <th style={ath}>Applicant</th><th style={ath}>Location</th><th style={ath}>Experience</th><th style={ath}>Rate</th><th style={ath}>Submitted</th><th style={ath}>Status</th><th style={{ ...ath, textAlign: 'right' }}>Review</th>
+              <th style={{ ...ath, textAlign: 'center' }}><label style={{ display: 'flex', alignItems: 'center', gap: '5px', justifyContent: 'center', cursor: 'pointer' }}><input type="checkbox" checked={allChecked} onChange={toggleAll} /> All</label></th><th style={ath}>Applicant</th><th style={ath}>Location</th><th style={ath}>Experience</th><th style={ath}>Rate</th><th style={ath}>Submitted</th><th style={ath}>Status</th><th style={{ ...ath, textAlign: 'center' }}>Open</th>
             </tr></thead>
             <tbody>
               {filtered.map(teacher => (
-                <tr key={teacher.id} style={{ cursor: 'pointer' }} onClick={() => openApp(teacher.id)}>
+                <tr key={teacher.id} style={{ cursor: 'pointer', background: selected.includes(teacher.id) ? '#F5F3FF' : 'transparent' }} onClick={() => openApp(teacher.id)}>
+                  <td style={{ ...atd, textAlign: 'center' }} onClick={(e) => e.stopPropagation()}><input type="checkbox" checked={selected.includes(teacher.id)} onChange={() => toggleSel(teacher.id)} /></td>
                   <td style={atd}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                       <AdminAvatar name={teacher.profiles?.full_name} url={teacher.profiles?.avatar_url} size={36} />
@@ -1287,7 +1294,7 @@ function ApplicationsTab({ teachers, allUsers, onApprove, onReject, onReviewDoc,
                   <td style={atd}>{teacher.hourly_rate > 0 ? 'GH₵ ' + teacher.hourly_rate : '-'}</td>
                   <td style={atd}>{teacher.application_submitted_at ? new Date(teacher.application_submitted_at).toLocaleDateString() : '-'}</td>
                   <td style={atd}><StatusBadge status={teacher.application_status} /></td>
-                  <td style={{ ...atd, textAlign: 'right' }}><button onClick={(e) => { e.stopPropagation(); openApp(teacher.id) }} style={{ padding: '7px 14px', background: '#F5F3FF', color: '#6D28D9', border: '1px solid #DDD6FE', borderRadius: '8px', fontSize: '13px', cursor: 'pointer', fontWeight: '700' }}>Open ↗</button></td>
+                  <td style={{ ...atd, textAlign: 'center' }}><button onClick={(e) => { e.stopPropagation(); openApp(teacher.id) }} style={{ padding: '7px 14px', background: '#F5F3FF', color: '#6D28D9', border: '1px solid #DDD6FE', borderRadius: '8px', fontSize: '13px', cursor: 'pointer', fontWeight: '700' }}>Open ↗</button></td>
                 </tr>
               ))}
             </tbody>
@@ -3462,17 +3469,24 @@ function DocumentsTable({ teacher, docs, certs, profileRow, reload, onReviewDoc,
             <th style={{ ...th, textAlign: 'center' }}><button disabled={busy} onClick={() => bulk(doDelete, 'Delete ALL documents? They will show as never submitted. No email is sent.')} style={{ ...headBtn, background: '#F8FAFC', color: '#64748B', border: '1px solid #E2E8F0' }}>Delete all</button></th>
           </tr></thead>
           <tbody>
-            {rows.map(r => (
+            {rows.map(r => {
+              const st = (r.status || '').toLowerCase()
+              const isApproved = st === 'approved' || st === 'verified' || st === 'active'
+              const isDeclined = st === 'rejected' || st === 'declined'
+              const apDis = busy || r.status === 'missing' || isApproved
+              const decDis = busy || r.status === 'missing' || isDeclined
+              return (
               <tr key={r.key}>
                 <td style={{ ...td, fontWeight: '700' }}>{r.category}{r.status === 'missing' ? <span style={{ fontSize: '11px', color: '#991B1B', fontWeight: '600', marginLeft: '6px' }}>(not submitted)</span> : <div style={{ marginTop: '4px' }}><StatusBadge status={r.status} /></div>}</td>
                 <td style={td}>{r.subtype}</td>
                 <td style={td}>{r.expiry ? r.expiry : 'N/A'}</td>
                 <td style={{ ...td, textAlign: 'center' }}>{r.status === 'missing' ? '-' : <button disabled={busy} onClick={() => openEdit(r)} style={{ ...act, background: '#F5F3FF', color: '#6D28D9', border: '1px solid #DDD6FE' }}>Edit</button>}</td>
-                <td style={{ ...td, textAlign: 'center' }}>{r.status === 'missing' ? '-' : <button disabled={busy} onClick={() => runRow(doApprove, r)} style={{ ...act, background: '#DCFCE7', color: '#166534' }}>Approve</button>}</td>
-                <td style={{ ...td, textAlign: 'center' }}>{r.status === 'missing' ? '-' : <button disabled={busy} onClick={() => runRow(doDecline, r)} style={{ ...act, background: '#FEE2E2', color: '#991B1B' }}>Decline</button>}</td>
+                <td style={{ ...td, textAlign: 'center' }}>{r.status === 'missing' ? '-' : <button disabled={apDis} onClick={() => runRow(doApprove, r)} style={{ ...act, background: '#DCFCE7', color: '#166534', opacity: apDis ? 0.45 : 1, cursor: apDis ? 'not-allowed' : 'pointer' }}>{isApproved ? 'Approved' : 'Approve'}</button>}</td>
+                <td style={{ ...td, textAlign: 'center' }}>{r.status === 'missing' ? '-' : <button disabled={decDis} onClick={() => runRow(doDecline, r)} style={{ ...act, background: '#FEE2E2', color: '#991B1B', opacity: decDis ? 0.45 : 1, cursor: decDis ? 'not-allowed' : 'pointer' }}>{isDeclined ? 'Declined' : 'Decline'}</button>}</td>
                 <td style={{ ...td, textAlign: 'center' }}>{r.status === 'missing' ? '-' : <button disabled={busy} onClick={() => { if (window.confirm('Delete this document? It will show as never submitted. No email is sent.')) runRow(doDelete, r) }} style={{ ...act, background: '#F8FAFC', color: '#64748B', border: '1px solid #E2E8F0' }}>Delete</button>}</td>
               </tr>
-            ))}
+              )
+            })}
           </tbody>
         </table>
       </div>
