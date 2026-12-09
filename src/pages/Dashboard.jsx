@@ -136,6 +136,17 @@ function StatusBadge({ status }) {
   return <span style={{ fontSize: '12px', padding: '3px 10px', borderRadius: '20px', fontWeight: '600', background: style.bg, color: style.color, textTransform: 'capitalize', whiteSpace: 'nowrap' }}>{status}</span>
 }
 
+function fmtDob(d) {
+  if (!d) return null
+  const dt = new Date(d)
+  if (isNaN(dt.getTime())) return d
+  const now = new Date()
+  let age = now.getFullYear() - dt.getFullYear()
+  const m = now.getMonth() - dt.getMonth()
+  if (m < 0 || (m === 0 && now.getDate() < dt.getDate())) age--
+  return `${dt.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })} · ${age} yrs`
+}
+
 function InfoRow({ label, value }) {
   return (
     <div style={{ display: 'flex', gap: '12px', padding: '8px 0', borderBottom: '1px solid #F1F5F9' }}>
@@ -377,6 +388,7 @@ function ApplicationDetail({ teacher, onApprove, onReject }) {
       <DrawerSection title="Personal info">
         <InfoRow label="Email" value={teacher.profiles?.email} />
         <InfoRow label="Phone" value={teacher.profiles?.phone} />
+        <InfoRow label="Date of birth" value={fmtDob(teacher.profiles?.date_of_birth)} />
         <InfoRow label="Submitted" value={teacher.application_submitted_at ? new Date(teacher.application_submitted_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : null} />
       </DrawerSection>
 
@@ -929,7 +941,7 @@ export default function Dashboard() {
     const bookingsByTeacher = {}
     ;(bookingData || []).forEach(b => { if (b.status === 'confirmed') bookingsByTeacher[b.teacher_id] = (bookingsByTeacher[b.teacher_id] || 0) + 1 })
     const approvedCertTeachers = new Set((certData || []).filter(c => c.status === 'approved').map(c => c.teacher_id))
-    const contactMap = Object.fromEntries((userData || []).map(u => [u.id, { email: u.email, phone: u.phone }]))
+    const contactMap = Object.fromEntries((userData || []).map(u => [u.id, { email: u.email, phone: u.phone, date_of_birth: u.date_of_birth }]))
     const scoredTeachers = (teacherData || []).map(t => {
       const ratings = reviewsByTeacher[t.id] || []
       const avgRating = ratings.length > 0 ? ratings.reduce((a, b) => a + b, 0) / ratings.length : 0
@@ -3334,7 +3346,7 @@ function RegistrationsTab({ teachers, allUsers }) {
   }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-      <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name, email, phone, Ghana Card number…" style={{ width: '100%', padding: '10px 14px', border: '1px solid #CBD5E1', borderRadius: '8px', fontSize: '14px', fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box' }} />
+      <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name, email, phone, ID number…" style={{ width: '100%', padding: '10px 14px', border: '1px solid #CBD5E1', borderRadius: '8px', fontSize: '14px', fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box' }} />
       <div style={{ display: 'flex', gap: '4px', background: '#fff', padding: '4px', borderRadius: '8px', border: '1px solid #E2E8F0', width: 'fit-content' }}>
         {[['teacher', 'Teachers'], ['learner', 'Learners'], ['parent', 'Parents']].map(([k, l]) => (
           <button key={k} onClick={() => { setRole(k); setStage('all') }} style={{ padding: '7px 18px', border: 'none', borderRadius: '6px', fontSize: '13px', cursor: 'pointer', fontFamily: 'inherit', background: role === k ? '#6D28D9' : 'transparent', color: role === k ? '#fff' : '#64748B', fontWeight: role === k ? '700' : '400' }}>{l}</button>
