@@ -284,7 +284,7 @@ function Sidebar({ tab, setTab, pendingApplications, pendingCerts, pendingDocs, 
   )
 }
 
-function ApplicationDetail({ teacher, onApprove, onReject }) {
+function ApplicationDetail({ teacher, onApprove, onReject, onReviewDoc, onReviewCert, onApprovePhoto, onDeclinePhoto, onDeleteDoc, onDeleteCert, onDeletePhoto }) {
   const [docs, setDocs] = useState([])
   const [certs, setCerts] = useState([])
   const [videos, setVideos] = useState([])
@@ -306,15 +306,21 @@ function ApplicationDetail({ teacher, onApprove, onReject }) {
   const SUBJECTS = ['Mathematics','English','Physics','Chemistry','Biology','ICT','French','Economics','History','Geography','Science','Social Studies','Art','Music','Business Studies','Accounting']
   const LEVELS = ['Primary','JHS','SHS','University','Adult Learning']
 
+  const [profileRow, setProfileRow] = useState(teacher.profiles || null)
+  const loadAll = async () => {
+    const [{ data: d }, { data: c }, { data: v }, { data: p }, { data: pr }] = await Promise.all([
+      supabase.from('teacher_documents').select('*').eq('teacher_id', teacher.id).order('uploaded_at', { ascending: false }),
+      supabase.from('certificates').select('*').eq('teacher_id', teacher.id),
+      supabase.from('pitch_videos').select('*').eq('teacher_id', teacher.id),
+      supabase.from('teacher_portfolio').select('*').eq('teacher_id', teacher.id),
+      supabase.from('profiles').select('avatar_url, pending_avatar_url, full_name').eq('id', teacher.id).single(),
+    ])
+    setDocs(d || []); setCerts(c || []); setVideos(v || []); setPortfolio(p || [])
+    if (pr) setProfileRow(prev => ({ ...(prev || {}), ...pr }))
+  }
   useEffect(() => {
     const go = async () => {
-      const [{ data: d }, { data: c }, { data: v }, { data: p }] = await Promise.all([
-        supabase.from('teacher_documents').select('*').eq('teacher_id', teacher.id).order('uploaded_at', { ascending: false }),
-        supabase.from('certificates').select('*').eq('teacher_id', teacher.id),
-        supabase.from('pitch_videos').select('*').eq('teacher_id', teacher.id),
-        supabase.from('teacher_portfolio').select('*').eq('teacher_id', teacher.id),
-      ])
-      setDocs(d || []); setCerts(c || []); setVideos(v || []); setPortfolio(p || [])
+      await loadAll()
       setEditForm({ bio: teacher.bio || '', years_experience: teacher.years_experience || '', languages: (teacher.languages || []).join(', '), hourly_rate: teacher.hourly_rate || '', subjects: teacher.subjects || [], teaching_levels: teacher.teaching_levels || [] })
       setLoading(false)
     }
@@ -385,25 +391,16 @@ function ApplicationDetail({ teacher, onApprove, onReject }) {
         </button>
       </div>
 
-      <DrawerSection title="Profile photo">
-        {teacher.profiles?.avatar_url ? (
-          <div>
-            <a href={teacher.profiles.avatar_url} target="_blank" rel="noreferrer" style={{ display: 'inline-block' }}>
-              <img src={teacher.profiles.avatar_url} alt="Profile" style={{ width: '150px', height: '150px', borderRadius: '12px', objectFit: 'cover', border: '1px solid #E2E8F0', cursor: 'zoom-in' }} />
-            </a>
-            <div style={{ fontSize: '12px', color: '#64748B', marginTop: '6px' }}>Click the photo to open it full size in a new tab.</div>
-          </div>
-        ) : (
-          <div style={{ fontSize: '13px', color: '#991B1B', fontWeight: '600' }}>⚠️ No profile photo uploaded.</div>
-        )}
-      </DrawerSection>
-
       <DrawerSection title="Personal info">
         <InfoRow label="Email" value={teacher.profiles?.email} />
         <InfoRow label="Phone" value={teacher.profiles?.phone} />
         <InfoRow label="Date of birth" value={fmtDob(teacher.profiles?.date_of_birth)} />
         <InfoRow label="Submitted" value={teacher.application_submitted_at ? new Date(teacher.application_submitted_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : null} />
       </DrawerSection>
+
+      <DocumentsTable teacher={teacher} docs={docs} certs={certs} profileRow={profileRow} reload={loadAll}
+        onReviewDoc={onReviewDoc} onReviewCert={onReviewCert} onApprovePhoto={onApprovePhoto} onDeclinePhoto={onDeclinePhoto}
+        onDeleteDoc={onDeleteDoc} onDeleteCert={onDeleteCert} onDeletePhoto={onDeletePhoto} />
 
       {editing ? (
         <DrawerSection title="Edit Application Details">
@@ -452,7 +449,7 @@ function ApplicationDetail({ teacher, onApprove, onReject }) {
 
       <PayoutInfo teacher={teacher} />
 
-      <DrawerSection title={`ID & Documents (${docs.length}) — upload on behalf`}>
+      <DrawerSection title="Upload ID / document on behalf">
         <div style={{ background: '#F8FAFC', borderRadius: '10px', padding: '14px', border: '1px solid #E2E8F0', marginBottom: '12px' }}>
           <div style={{ fontSize: '12px', fontWeight: '700', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '10px' }}>Upload document for this teacher</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -466,15 +463,6 @@ function ApplicationDetail({ teacher, onApprove, onReject }) {
             <button onClick={uploadDoc} disabled={uploading || !docFile} style={{ ...btnGreen, padding: '8px', opacity: !docFile ? 0.5 : 1, cursor: !docFile ? 'not-allowed' : 'pointer' }}>{uploading ? '⏳ Uploading...' : '⬆ Upload & auto-approve'}</button>
           </div>
         </div>
-        {docs.length === 0 ? <p style={{ fontSize: '14px', color: '#94A3B8', fontStyle: 'italic', margin: 0 }}>No documents uploaded</p>
-          : docs.map(doc => (
-            <div key={doc.id} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '9px 12px', background: '#F8FAFC', borderRadius: '8px', border: '1px solid #E2E8F0', marginBottom: '6px' }}>
-              <span style={{ fontSize: '18px' }}>🪪</span>
-              <div style={{ flex: 1 }}><div style={{ fontSize: '13px', fontWeight: '600', color: '#111' }}>{doc.document_type}</div><div style={{ fontSize: '12px', color: '#64748B' }}>{new Date(doc.uploaded_at).toLocaleDateString()}</div></div>
-              <StatusBadge status={doc.status} />
-              <DocViewBtn fileUrl={doc.file_url} name={doc.document_type} label="View" />
-            </div>
-          ))}
       </DrawerSection>
 
       <DrawerSection title={`Teaching Certificates (${teachingCerts.length}) — upload on behalf`}>
@@ -493,27 +481,6 @@ function ApplicationDetail({ teacher, onApprove, onReject }) {
             <button onClick={uploadCert} disabled={uploading || !certFile || !certName} style={{ ...btnGreen, padding: '8px', opacity: (!certFile || !certName) ? 0.5 : 1, cursor: (!certFile || !certName) ? 'not-allowed' : 'pointer' }}>{uploading ? '⏳ Uploading...' : '⬆ Upload & auto-approve'}</button>
           </div>
         </div>
-        {teachingCerts.length === 0 ? <p style={{ fontSize: '14px', color: '#94A3B8', fontStyle: 'italic', margin: 0 }}>None uploaded</p>
-          : teachingCerts.map(cert => (
-            <div key={cert.id} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '9px 12px', background: '#F8FAFC', borderRadius: '8px', border: '1px solid #E2E8F0', marginBottom: '6px' }}>
-              <span style={{ fontSize: '18px' }}>📋</span>
-              <div style={{ flex: 1 }}><div style={{ fontSize: '13px', fontWeight: '600', color: '#111' }}>{cert.certificate_name}</div></div>
-              <StatusBadge status={cert.status} />
-              <ViewFileBtn url={cert.file_url} name={cert.certificate_name} />
-            </div>
-          ))}
-      </DrawerSection>
-
-      <DrawerSection title={`Academic Degrees (${academicCerts.length})`}>
-        {academicCerts.length === 0 ? <p style={{ fontSize: '14px', color: '#94A3B8', fontStyle: 'italic', margin: 0 }}>None uploaded</p>
-          : academicCerts.map(cert => (
-            <div key={cert.id} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '9px 12px', background: '#F8FAFC', borderRadius: '8px', border: '1px solid #E2E8F0', marginBottom: '6px' }}>
-              <span style={{ fontSize: '18px' }}>🎓</span>
-              <div style={{ flex: 1 }}><div style={{ fontSize: '13px', fontWeight: '600', color: '#111' }}>{cert.certificate_name}</div></div>
-              <StatusBadge status={cert.status} />
-              <ViewFileBtn url={cert.file_url} name={cert.certificate_name} />
-            </div>
-          ))}
       </DrawerSection>
 
       {videos.length > 0 && (
@@ -1125,6 +1092,21 @@ export default function Dashboard() {
     await log('Profile photo declined (resubmission)', 'user', teacherId, name)
     showMsg('✅ Photo declined — resubmission requested.'); fetchAll()
   }
+  const deleteDoc = async (docId, name = '') => {
+    await supabase.from('teacher_documents').delete().eq('id', docId)
+    await log('Document deleted', 'document', docId, name)
+    showMsg('✅ Document removed.'); fetchAll()
+  }
+  const deleteCert = async (certId, name = '') => {
+    await supabase.from('certificates').delete().eq('id', certId)
+    await log('Certificate deleted', 'certificate', certId, name)
+    showMsg('✅ Certificate removed.'); fetchAll()
+  }
+  const deletePhoto = async (teacherId, name = '') => {
+    await supabase.from('profiles').update({ avatar_url: null, pending_avatar_url: null }).eq('id', teacherId)
+    await log('Profile photo removed', 'user', teacherId, name)
+    showMsg('✅ Profile photo removed.'); fetchAll()
+  }
   const declineRegistration = async (teacher, silent) => {
     await supabase.from('teachers').update({ application_status: 'rejected', application_stage: silent ? 'declined_silent' : 'declined', decline_reason: silent ? null : GENERAL_DECLINE }).eq('id', teacher.id)
     if (!silent) {
@@ -1142,6 +1124,9 @@ export default function Dashboard() {
 
   const regId = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('reg') : null
   if (regId) return (<RegistrationView teacherId={regId} teachers={teachers} documents={documents} certificates={certificates} onReviewDoc={reviewDoc} onReviewCert={reviewCert} onApprovePhoto={approvePhoto} onDeclinePhoto={declinePhotoReg} onApprove={approveApplication} onDecline={declineRegistration} />)
+
+  const docParam = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('doc') : null
+  if (docParam) return (<DocumentEditView param={docParam} />)
 
   return (
     <div style={{ minHeight: '100vh', background: '#F8FAFC', fontFamily: 'Tahoma, Geneva, sans-serif', color: '#111', display: 'flex', flexDirection: 'column' }}>
@@ -1189,7 +1174,7 @@ export default function Dashboard() {
           ) : (
             <>
               {tab === 'overview' && <OverviewTab stats={stats} bookings={bookings} teachers={teachers} pendingApplications={pendingApplications} pendingPayouts={pendingPayouts} pendingRefunds={pendingRefunds} pendingCerts={stats.pendingCerts} pendingDocs={stats.pendingDocs} pendingPhotos={pendingPhotos} pendingFlags={pendingFlags} setTab={setTab} />}
-              {tab === 'applications' && <ApplicationsTab teachers={teachers} allUsers={allUsers} onApprove={approveApplication} onReject={rejectApplication} />}
+              {tab === 'applications' && <ApplicationsTab teachers={teachers} allUsers={allUsers} onApprove={approveApplication} onReject={rejectApplication} onReviewDoc={reviewDoc} onReviewCert={reviewCert} onApprovePhoto={approvePhoto} onDeclinePhoto={declinePhotoReg} onDeleteDoc={deleteDoc} onDeleteCert={deleteCert} onDeletePhoto={deletePhoto} />}
               {tab === 'registrations' && <RegistrationsTab teachers={teachers} allUsers={allUsers} />}
               {tab === 'certificates' && <CertificatesTab certificates={certificates} onUpdate={updateCert} onRefresh={fetchAll} setMessage={showMsg} log={log} teachers={teachers} />}
               {tab === 'documents' && <DocumentsTab documents={documents} onUpdate={updateDoc} onRefresh={fetchAll} setMessage={showMsg} log={log} teachers={teachers} />}
@@ -1262,7 +1247,7 @@ function OverviewTab({ stats, bookings, teachers, pendingApplications, pendingPa
   )
 }
 
-function ApplicationsTab({ teachers, allUsers, onApprove, onReject }) {
+function ApplicationsTab({ teachers, allUsers, onApprove, onReject, onReviewDoc, onReviewCert, onApprovePhoto, onDeclinePhoto, onDeleteDoc, onDeleteCert, onDeletePhoto }) {
   const [filter, setFilter] = useState('pending')
   const [selectedTeacher, setSelectedTeacher] = useState(null)
   const [search, setSearch] = useState('')
@@ -1293,7 +1278,7 @@ function ApplicationsTab({ teachers, allUsers, onApprove, onReject }) {
       <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
         <button onClick={() => setSelectedTeacher(null)} style={{ alignSelf: 'flex-start', padding: '8px 16px', background: '#fff', color: '#334155', border: '1px solid #E2E8F0', borderRadius: '8px', fontSize: '13px', cursor: 'pointer', fontFamily: 'inherit', fontWeight: '700' }}>← Back to applications</button>
         <div style={{ background: '#fff', borderRadius: '12px', padding: '1.5rem', border: '1px solid #E2E8F0' }}>
-          <ApplicationDetail teacher={selectedTeacher} onApprove={(...args) => { onApprove(...args); setSelectedTeacher(null) }} onReject={(...args) => { onReject(...args); setSelectedTeacher(null) }} />
+          <ApplicationDetail teacher={selectedTeacher} onApprove={(...args) => { onApprove(...args); setSelectedTeacher(null) }} onReject={(...args) => { onReject(...args); setSelectedTeacher(null) }} onReviewDoc={onReviewDoc} onReviewCert={onReviewCert} onApprovePhoto={onApprovePhoto} onDeclinePhoto={onDeclinePhoto} onDeleteDoc={onDeleteDoc} onDeleteCert={onDeleteCert} onDeletePhoto={onDeletePhoto} />
         </div>
       </div>
     )
@@ -3451,3 +3436,188 @@ function RegistrationsTab({ teachers, allUsers }) {
   )
 }
 
+
+
+function DocumentsTable({ teacher, docs, certs, profileRow, reload, onReviewDoc, onReviewCert, onApprovePhoto, onDeclinePhoto, onDeleteDoc, onDeleteCert, onDeletePhoto }) {
+  const [busy, setBusy] = useState(false)
+  const name = profileRow?.full_name || teacher.profiles?.full_name || ''
+  const photoUrl = profileRow?.pending_avatar_url || profileRow?.avatar_url || teacher.profiles?.avatar_url || null
+  const photoStatus = profileRow?.pending_avatar_url ? 'pending' : (photoUrl ? 'approved' : 'missing')
+
+  const rows = []
+  rows.push({ key: 'photo:' + teacher.id, kind: 'photo', id: teacher.id, category: 'Profile Picture', subtype: 'Passport Size Photo', expiry: null, status: photoStatus })
+  docs.forEach(d => {
+    const isID = /ghana card|passport|national id/i.test(d.document_type || '')
+    rows.push({ key: 'doc:' + d.id, kind: 'doc', id: d.id, category: isID ? 'National ID' : (d.document_type || 'Document'), subtype: d.document_type || '-', expiry: d.expiry_date || null, status: d.status })
+  })
+  certs.forEach(c => {
+    const academic = c.certificate_type === 'academic'
+    rows.push({ key: 'cert:' + c.id, kind: 'cert', id: c.id, category: academic ? 'Academic Certificate' : 'Teaching License', subtype: c.certificate_name || '-', expiry: null, status: c.status })
+  })
+
+  const editUrl = (r) => '/dashboard?doc=' + r.kind + ':' + r.id + '&tid=' + teacher.id
+  const openEdit = (r) => window.open(editUrl(r), '_blank', 'noopener')
+
+  const doApprove = async (r) => {
+    if (r.kind === 'photo') { if (profileRow?.pending_avatar_url) await onApprovePhoto(teacher.id, profileRow.pending_avatar_url, name) }
+    else if (r.kind === 'doc') await onReviewDoc(r.id, 'approved', teacher.id)
+    else await onReviewCert(r.id, 'approved', teacher.id)
+  }
+  const doDecline = async (r) => {
+    if (r.kind === 'photo') await onDeclinePhoto(teacher.id, name)
+    else if (r.kind === 'doc') await onReviewDoc(r.id, 'rejected', teacher.id)
+    else await onReviewCert(r.id, 'rejected', teacher.id)
+  }
+  const doDelete = async (r) => {
+    if (r.kind === 'photo') await onDeletePhoto(teacher.id, name)
+    else if (r.kind === 'doc') await onDeleteDoc(r.id, r.subtype)
+    else await onDeleteCert(r.id, r.subtype)
+  }
+
+  const run = async (fn) => { setBusy(true); try { await fn(); await reload() } catch (e) { alert('Error: ' + (e?.message || e)) } finally { setBusy(false) } }
+  const runRow = (fn, r) => run(() => fn(r))
+  const bulk = (fn, confirmMsg) => run(async () => { if (confirmMsg && !window.confirm(confirmMsg)) return; for (const r of rows.filter(x => x.status !== 'missing')) { await fn(r) } })
+
+  const th = { textAlign: 'left', fontSize: '11px', fontWeight: '700', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.4px', padding: '8px 10px', borderBottom: '2px solid #E2E8F0', whiteSpace: 'nowrap' }
+  const td = { fontSize: '13px', color: '#111', padding: '10px', borderBottom: '1px solid #F1F5F9', verticalAlign: 'middle' }
+  const act = { border: 'none', borderRadius: '6px', fontSize: '12px', fontWeight: '700', cursor: busy ? 'wait' : 'pointer', fontFamily: 'inherit', padding: '5px 10px' }
+  const headBtn = { ...act, padding: '4px 9px', fontSize: '11px' }
+
+  return (
+    <DrawerSection title="Documents">
+      <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '10px' }}>
+        <button disabled={busy} onClick={() => { rows.forEach(r => { if (r.status !== 'missing') window.open(editUrl(r), '_blank', 'noopener') }) }} style={{ ...headBtn, background: '#F5F3FF', color: '#6D28D9', border: '1px solid #DDD6FE' }}>Edit all</button>
+        <button disabled={busy} onClick={() => bulk(doApprove)} style={{ ...headBtn, background: '#DCFCE7', color: '#166534', border: '1px solid #BBF7D0' }}>Approve all</button>
+        <button disabled={busy} onClick={() => bulk(doDecline, 'Decline ALL documents and email the teacher a resubmission link?')} style={{ ...headBtn, background: '#FEE2E2', color: '#991B1B', border: '1px solid #FECACA' }}>Decline all</button>
+        <button disabled={busy} onClick={() => bulk(doDelete, 'Delete ALL documents? They will show as never submitted. No email is sent.')} style={{ ...headBtn, background: '#F8FAFC', color: '#64748B', border: '1px solid #E2E8F0' }}>Delete all</button>
+      </div>
+      <div style={{ overflowX: 'auto' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '640px' }}>
+          <thead><tr>
+            <th style={th}>Document</th><th style={th}>Document Sub Type</th><th style={th}>Expiry Date</th>
+            <th style={{ ...th, textAlign: 'center' }}>Edit</th><th style={{ ...th, textAlign: 'center' }}>Approve</th><th style={{ ...th, textAlign: 'center' }}>Decline</th><th style={{ ...th, textAlign: 'center' }}>Delete</th>
+          </tr></thead>
+          <tbody>
+            {rows.map(r => (
+              <tr key={r.key}>
+                <td style={{ ...td, fontWeight: '700' }}>{r.category}{r.status === 'missing' ? <span style={{ fontSize: '11px', color: '#991B1B', fontWeight: '600', marginLeft: '6px' }}>(not submitted)</span> : <div style={{ marginTop: '4px' }}><StatusBadge status={r.status} /></div>}</td>
+                <td style={td}>{r.subtype}</td>
+                <td style={td}>{r.expiry ? r.expiry : 'N/A'}</td>
+                <td style={{ ...td, textAlign: 'center' }}>{r.status === 'missing' ? '-' : <button disabled={busy} onClick={() => openEdit(r)} style={{ ...act, background: '#F5F3FF', color: '#6D28D9', border: '1px solid #DDD6FE' }}>Edit</button>}</td>
+                <td style={{ ...td, textAlign: 'center' }}>{r.status === 'missing' ? '-' : <button disabled={busy} onClick={() => runRow(doApprove, r)} style={{ ...act, background: '#DCFCE7', color: '#166534' }}>Approve</button>}</td>
+                <td style={{ ...td, textAlign: 'center' }}>{r.status === 'missing' ? '-' : <button disabled={busy} onClick={() => runRow(doDecline, r)} style={{ ...act, background: '#FEE2E2', color: '#991B1B' }}>Decline</button>}</td>
+                <td style={{ ...td, textAlign: 'center' }}>{r.status === 'missing' ? '-' : <button disabled={busy} onClick={() => { if (window.confirm('Delete this document? It will show as never submitted. No email is sent.')) runRow(doDelete, r) }} style={{ ...act, background: '#F8FAFC', color: '#64748B', border: '1px solid #E2E8F0' }}>Delete</button>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div style={{ fontSize: '11px', color: '#94A3B8', marginTop: '8px' }}>Edit opens the document in a new tab (file on the right, fields on the left); saving there writes straight through. Approving a document does not approve the whole application - use "Approve" at the bottom for that. Declining emails the teacher a resubmission link; deleting just removes the document.</div>
+    </DrawerSection>
+  )
+}
+
+function DocumentEditView({ param }) {
+  const parts = (param || '').split(':')
+  const kind = parts[0]; const idRaw = parts[1]
+  const [rec, setRec] = useState(null)
+  const [fileSrc, setFileSrc] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [msg, setMsg] = useState('')
+  const [form, setForm] = useState({})
+
+  useEffect(() => {
+    let active = true
+    const go = async () => {
+      try {
+        if (kind === 'doc') {
+          const { data } = await supabase.from('teacher_documents').select('*').eq('id', idRaw).single()
+          if (!active) return
+          setRec(data); setForm({ document_type: data?.document_type || '', document_number: data?.document_number || '', expiry_date: data?.expiry_date || '' })
+          if (data?.file_url) { try { setFileSrc(await resolvePrivateDoc(data.file_url)) } catch (e) {} }
+        } else if (kind === 'cert') {
+          const { data } = await supabase.from('certificates').select('*').eq('id', idRaw).single()
+          if (!active) return
+          setRec(data); setForm({ certificate_name: data?.certificate_name || '', certificate_type: data?.certificate_type || 'teaching', education_level: data?.education_level || '' })
+          setFileSrc(data?.file_url || null)
+        } else if (kind === 'photo') {
+          const { data } = await supabase.from('profiles').select('avatar_url, pending_avatar_url, full_name').eq('id', idRaw).single()
+          if (!active) return
+          setRec(data); setFileSrc(data?.pending_avatar_url || data?.avatar_url || null)
+        }
+      } finally { if (active) setLoading(false) }
+    }
+    go()
+    return () => { active = false }
+  }, [param])
+
+  const save = async () => {
+    setSaving(true); setMsg('')
+    try {
+      if (kind === 'doc') await supabase.from('teacher_documents').update({ document_type: form.document_type, document_number: form.document_number || null, expiry_date: form.expiry_date || null }).eq('id', idRaw)
+      else if (kind === 'cert') await supabase.from('certificates').update({ certificate_name: form.certificate_name, certificate_type: form.certificate_type, education_level: form.education_level || null }).eq('id', idRaw)
+      setMsg('✅ Saved. Your change is now on the application review page - you can close this tab.')
+    } catch (e) { setMsg('Error: ' + (e?.message || e)) } finally { setSaving(false) }
+  }
+
+  const srcName = kind === 'doc' ? (rec?.file_url || '') : (fileSrc || '')
+  const isImage = kind === 'photo' || /\.(png|jpe?g|gif|webp)(\?|$)/i.test(srcName)
+  const title = kind === 'photo' ? 'Profile Picture' : kind === 'cert' ? 'Certificate' : 'Document'
+  const fLbl = { fontSize: '12px', color: '#64748B', display: 'block', marginBottom: '4px', fontWeight: '700' }
+
+  return (
+    <div style={{ minHeight: '100vh', background: '#F8FAFC', fontFamily: 'Tahoma, Geneva, sans-serif', color: '#111' }}>
+      <nav style={{ background: '#6D28D9', padding: '0.875rem 1.5rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div style={{ fontFamily: "'Roboto Serif', Georgia, serif", fontSize: '20px', fontWeight: '700', color: '#fff' }}>Stuumo</div>
+          <span style={{ fontSize: '11px', background: '#fff', color: '#6D28D9', padding: '2px 10px', borderRadius: '20px', fontWeight: '700' }}>DOCUMENT</span>
+        </div>
+        <button onClick={() => window.close()} style={{ padding: '7px 16px', background: 'transparent', border: '1px solid rgba(255,255,255,0.35)', color: '#fff', borderRadius: '6px', fontSize: '13px', cursor: 'pointer' }}>Close tab</button>
+      </nav>
+      <div style={{ maxWidth: '1100px', margin: '0 auto', padding: '1.5rem' }}>
+        <h2 style={{ fontSize: '18px', margin: '0 0 1rem' }}>{title}{rec?.full_name ? ' - ' + rec.full_name : ''}</h2>
+        {loading ? <div style={{ color: '#64748B' }}>Loading...</div> : !rec ? <div style={{ color: '#991B1B' }}>Could not load this document.</div> : (
+          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(260px, 1fr) minmax(300px, 1.3fr)', gap: '1.25rem', alignItems: 'start' }}>
+            <div style={{ background: '#fff', border: '1px solid #E2E8F0', borderRadius: '14px', padding: '1.25rem' }}>
+              <h3 style={{ fontSize: '12px', fontWeight: '800', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.5px', margin: '0 0 12px' }}>Details</h3>
+              {kind === 'doc' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  <div><label style={fLbl}>ID type</label>
+                    <select style={formInp} value={form.document_type} onChange={e => setForm(f => ({ ...f, document_type: e.target.value }))}>
+                      {['Ghana Card','Passport','National ID','Police Clearance','Background Check',"Driver's License",'Voter ID','Other'].map(t => <option key={t} value={t}>{t}</option>)}
+                    </select></div>
+                  <div><label style={fLbl}>ID number</label><input style={formInp} value={form.document_number} onChange={e => setForm(f => ({ ...f, document_number: e.target.value }))} placeholder="e.g. GHA-XXXXXXXXX-X" /></div>
+                  <div><label style={fLbl}>Expiry date</label><input type="date" style={formInp} value={form.expiry_date || ''} onChange={e => setForm(f => ({ ...f, expiry_date: e.target.value }))} /></div>
+                </div>
+              )}
+              {kind === 'cert' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  <div><label style={fLbl}>Certificate name (exact, as written by applicant)</label><input style={formInp} value={form.certificate_name} onChange={e => setForm(f => ({ ...f, certificate_name: e.target.value }))} placeholder="e.g. BSc. Accounting" /></div>
+                  <div><label style={fLbl}>Type</label>
+                    <select style={formInp} value={form.certificate_type} onChange={e => setForm(f => ({ ...f, certificate_type: e.target.value }))}>
+                      <option value="teaching">Teaching certificate / licence</option>
+                      <option value="academic">Academic degree</option>
+                    </select></div>
+                  <div><label style={fLbl}>Education level (optional)</label><input style={formInp} value={form.education_level} onChange={e => setForm(f => ({ ...f, education_level: e.target.value }))} /></div>
+                </div>
+              )}
+              {kind === 'photo' && <div style={{ fontSize: '13px', color: '#64748B' }}>Profile pictures have no editable fields. Use Approve, Decline or Delete on the application review page.</div>}
+              {kind !== 'photo' && (
+                <button onClick={save} disabled={saving} style={{ ...btnGreen, padding: '10px', width: '100%', marginTop: '16px', borderRadius: '8px' }}>{saving ? 'Saving...' : 'Save changes'}</button>
+              )}
+              {msg && <div style={{ marginTop: '12px', fontSize: '13px', fontWeight: '600', color: msg.startsWith('Error') ? '#991B1B' : '#166534' }}>{msg}</div>}
+            </div>
+            <div style={{ background: '#fff', border: '1px solid #E2E8F0', borderRadius: '14px', padding: '1rem', minHeight: '420px' }}>
+              <h3 style={{ fontSize: '12px', fontWeight: '800', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.5px', margin: '0 0 12px' }}>Uploaded file</h3>
+              {!fileSrc ? <div style={{ color: '#991B1B', fontSize: '13px' }}>No file uploaded.</div>
+                : isImage ? <img src={fileSrc} alt="Document" style={{ maxWidth: '100%', borderRadius: '10px', border: '1px solid #E2E8F0' }} />
+                : <iframe src={fileSrc} title="Document" style={{ width: '100%', height: '70vh', border: '1px solid #E2E8F0', borderRadius: '10px' }} />}
+              {fileSrc && <div style={{ marginTop: '10px' }}><a href={fileSrc} target="_blank" rel="noreferrer" style={{ fontSize: '12px', color: '#6D28D9', fontWeight: '700' }}>Open file in new tab</a></div>}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
