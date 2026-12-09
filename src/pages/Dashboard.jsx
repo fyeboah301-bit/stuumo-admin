@@ -1826,26 +1826,36 @@ function UsersTab({ users, allBookings, onSuspend, onDelete, onRefresh, setMessa
           <button onClick={() => exportCSV(filtered.map(u => ({ name: u.full_name, email: u.email, role: u.role, city: u.city, country: u.country, status: u.status, joined: u.created_at })), 'users.csv')} style={btnExport}>⬇ CSV</button>
         </div>
       </div>
-      {filtered.map(u => (
-        <div key={u.id} style={{ background: '#fff', borderRadius: '12px', padding: '1rem 1.5rem', border: `1px solid ${selected.has(u.id) ? '#C4B5FD' : '#E2E8F0'}`, display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
-          <input type="checkbox" checked={selected.has(u.id)} onChange={() => toggle(u.id)} style={{ width: '16px', height: '16px', cursor: 'pointer', flexShrink: 0 }} />
-          <AdminAvatar name={u.full_name} url={u.avatar_url} />
-          <div style={{ flex: 1, minWidth: '180px' }}>
-            <div style={{ fontSize: '15px', fontWeight: '600', color: '#111', marginBottom: '2px' }}>{u.full_name}</div>
-            <div style={{ fontSize: '13px', color: '#64748B' }}>{u.email} · 📍 {u.city}, {u.country}</div>
-            <div style={{ fontSize: '12px', color: '#94A3B8', marginTop: '2px' }}>Joined {new Date(u.created_at).toLocaleDateString()}</div>
-          </div>
-          <span style={{ fontSize: '12px', padding: '3px 10px', borderRadius: '20px', fontWeight: '600', textTransform: 'capitalize', background: u.role === 'teacher' ? '#EDE9FE' : u.role === 'learner' ? '#DCFCE7' : '#F3E8FF', color: u.role === 'teacher' ? '#5B21B6' : u.role === 'learner' ? '#166534' : '#6B21A8' }}>{u.role}</span>
-          {u.status === 'suspended' && <StatusBadge status="suspended" />}
-          <button onClick={() => setViewUser(u)} style={{ padding: '7px 16px', background: '#F5F3FF', color: '#6D28D9', border: '1px solid #DDD6FE', borderRadius: '8px', fontSize: '13px', cursor: 'pointer', fontWeight: '700' }}>View →</button>
-          {u.status === 'suspended'
-            ? <button onClick={() => onSuspend(u.id, false)} style={btnGreen}>Unblock</button>
-            : <button onClick={() => setPendingAction({ title: 'Suspend User', description: 'This will prevent the user from accessing Stuumo.', confirmLabel: '⏸ Suspend', style: btnYellow, onConfirm: (reason) => onSuspend(u.id, true, reason) })} style={btnYellow}>⏸ Suspend</button>
-          }
-          <button onClick={() => setPendingAction({ title: 'Delete User', description: 'Permanent — cannot be undone.', confirmLabel: '🗑 Delete', style: btnRed, onConfirm: (reason) => onDelete(u.id, reason) })} style={btnGhost}>Delete</button>
+      {filtered.length === 0 ? <Empty text="No users found." /> : (
+        <div style={tableWrap}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '900px' }}>
+            <thead><tr>
+              <th style={{ ...tTh, textAlign: 'center' }}><input type="checkbox" checked={allSelected} onChange={() => allSelected ? setSelected(new Set()) : setSelected(new Set(filtered.map(u => u.id)))} /></th>
+              <th style={tTh}>User</th><th style={tTh}>Email</th><th style={tTh}>Location</th><th style={tTh}>Joined</th><th style={tTh}>Role</th><th style={tTh}>Status</th><th style={{ ...tTh, textAlign: 'right' }}>Actions</th>
+            </tr></thead>
+            <tbody>
+              {filtered.map(u => (
+                <tr key={u.id} style={{ background: selected.has(u.id) ? '#F5F3FF' : 'transparent' }}>
+                  <td style={{ ...tTd, textAlign: 'center' }}><input type="checkbox" checked={selected.has(u.id)} onChange={() => toggle(u.id)} /></td>
+                  <td style={tTd}><div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}><AdminAvatar name={u.full_name} url={u.avatar_url} size={34} /><span style={{ fontWeight: '600' }}>{u.full_name}</span></div></td>
+                  <td style={tTd}>{u.email || '-'}</td>
+                  <td style={tTd}>{[u.city, u.country].filter(Boolean).join(', ') || '-'}</td>
+                  <td style={tTd}>{u.created_at ? new Date(u.created_at).toLocaleDateString() : '-'}</td>
+                  <td style={tTd}><span style={{ fontSize: '12px', padding: '3px 10px', borderRadius: '20px', fontWeight: '600', textTransform: 'capitalize', background: u.role === 'teacher' ? '#EDE9FE' : u.role === 'learner' ? '#DCFCE7' : '#F3E8FF', color: u.role === 'teacher' ? '#5B21B6' : u.role === 'learner' ? '#166534' : '#6B21A8' }}>{u.role}</span></td>
+                  <td style={tTd}><StatusBadge status={u.status === 'suspended' ? 'suspended' : 'active'} /></td>
+                  <td style={{ ...tTd, textAlign: 'right', whiteSpace: 'nowrap' }}>
+                    <button onClick={() => setViewUser(u)} style={tBtn}>View</button>
+                    {u.status === 'suspended'
+                      ? <button onClick={() => onSuspend(u.id, false)} style={{ ...btnGreen, padding: '6px 12px', marginRight: '4px' }}>Unblock</button>
+                      : <button onClick={() => setPendingAction({ title: 'Suspend User', description: 'This will prevent the user from accessing Stuumo.', confirmLabel: '⏸ Suspend', style: btnYellow, onConfirm: (reason) => onSuspend(u.id, true, reason) })} style={{ ...btnYellow, padding: '6px 12px', marginRight: '4px' }}>Suspend</button>}
+                    <button onClick={() => setPendingAction({ title: 'Delete User', description: 'Permanent — cannot be undone.', confirmLabel: '🗑 Delete', style: btnRed, onConfirm: (reason) => onDelete(u.id, reason) })} style={{ ...btnGhost, padding: '6px 12px' }}>Delete</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-      ))}
-      {filtered.length === 0 && <Empty text="No users found." />}
+      )}
     </div>
   )
 }
