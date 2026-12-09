@@ -1097,6 +1097,11 @@ export default function Dashboard() {
   const appId = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('app') : null
   if (appId) return (<ApplicationReviewPage teacherId={appId} teachers={teachers} onApprove={approveApplication} onReject={rejectApplication} onReviewDoc={reviewDoc} onReviewCert={reviewCert} onApprovePhoto={approvePhoto} onDeclinePhoto={declinePhotoReg} onDeleteDoc={deleteDoc} onDeleteCert={deleteCert} onDeletePhoto={deletePhoto} />)
 
+  const appsParam = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('apps') : null
+  if (appsParam) return (<MultiReviewPage ids={appsParam.split(',').filter(Boolean)} teachers={teachers} onApprove={approveApplication} onReject={rejectApplication} onReviewDoc={reviewDoc} onReviewCert={reviewCert} onApprovePhoto={approvePhoto} onDeclinePhoto={declinePhotoReg} onDeleteDoc={deleteDoc} onDeleteCert={deleteCert} onDeletePhoto={deletePhoto} />)
+  const docsParam = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('docs') : null
+  if (docsParam) return (<MultiDocEditView params={docsParam.split(',').filter(Boolean)} />)
+
   return (
     <div style={{ minHeight: '100vh', background: '#F8FAFC', fontFamily: 'Tahoma, Geneva, sans-serif', color: '#111', display: 'flex', flexDirection: 'column' }}>
       <style>{`
@@ -1245,7 +1250,7 @@ function ApplicationsTab({ teachers, allUsers, onApprove, onReject, onReviewDoc,
   const toggleSel = (id) => setSelected(s => s.includes(id) ? s.filter(x => x !== id) : [...s, id])
   const allChecked = filtered.length > 0 && filtered.every(t => selected.includes(t.id))
   const toggleAll = () => setSelected(allChecked ? [] : filtered.map(t => t.id))
-  const openSelected = () => selected.forEach(id => window.open('/dashboard?app=' + id, '_blank', 'noopener'))
+  const openSelected = () => { if (selected.length) window.open('/dashboard?apps=' + selected.join(','), '_blank', 'noopener') }
 
   const ath = { textAlign: 'left', fontSize: '11px', fontWeight: '700', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.4px', padding: '10px 12px', borderBottom: '2px solid #E2E8F0', whiteSpace: 'nowrap' }
   const atd = { fontSize: '13px', color: '#111', padding: '10px 12px', borderBottom: '1px solid #F1F5F9', verticalAlign: 'middle' }
@@ -3451,6 +3456,33 @@ function DocumentsTable({ teacher, docs, certs, profileRow, reload, onReviewDoc,
   const run = async (fn) => { setBusy(true); try { await fn(); await reload() } catch (e) { alert('Error: ' + (e?.message || e)) } finally { setBusy(false) } }
   const runRow = (fn, r) => run(() => fn(r))
   const bulk = (fn, confirmMsg) => run(async () => { if (confirmMsg && !window.confirm(confirmMsg)) return; for (const r of rows.filter(x => x.status !== 'missing')) { await fn(r) } })
+  const idsOf = (k) => rows.filter(r => r.kind === k && r.status !== 'missing').map(r => r.id)
+  const hasPhoto = () => rows.some(r => r.kind === 'photo' && r.status !== 'missing')
+  const bulkApprove = () => run(async () => {
+    const d = idsOf('doc'), c = idsOf('cert')
+    if (d.length) { const { error } = await supabase.from('teacher_documents').update({ status: 'approved' }).in('id', d); if (error) throw error }
+    if (c.length) { const { error } = await supabase.from('certificates').update({ status: 'approved' }).in('id', c); if (error) throw error }
+    if (hasPhoto() && profileRow?.pending_avatar_url) await onApprovePhoto(teacher.id, profileRow.pending_avatar_url, name)
+  })
+  const bulkDecline = () => run(async () => {
+    if (!window.confirm('Decline ALL documents and email the teacher a resubmission link?')) return
+    const d = idsOf('doc'), c = idsOf('cert')
+    if (d.length) { const { error } = await supabase.from('teacher_documents').update({ status: 'rejected' }).in('id', d); if (error) throw error }
+    if (c.length) { const { error } = await supabase.from('certificates').update({ status: 'rejected' }).in('id', c); if (error) throw error }
+    if (hasPhoto()) await onDeclinePhoto(teacher.id, name)
+    else if (d.length || c.length) {
+      await supabase.from('teachers').update({ application_stage: 'resubmission_needed' }).eq('id', teacher.id)
+      const { data: pc } = await supabase.from('profile_contacts').select('email').eq('id', teacher.id).single()
+      if (pc?.email) { try { await supabase.functions.invoke('send-resubmission-link', { body: { email: pc.email, name } }) } catch (e) {} }
+    }
+  })
+  const bulkDelete = () => run(async () => {
+    if (!window.confirm('Delete ALL documents? They will show as never submitted. No email is sent.')) return
+    const d = idsOf('doc'), c = idsOf('cert')
+    if (d.length) { const { error } = await supabase.from('teacher_documents').delete().in('id', d); if (error) throw error }
+    if (c.length) { const { error } = await supabase.from('certificates').delete().in('id', c); if (error) throw error }
+    if (hasPhoto()) await onDeletePhoto(teacher.id, name)
+  })
 
   const th = { textAlign: 'left', fontSize: '11px', fontWeight: '700', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.4px', padding: '8px 10px', borderBottom: '2px solid #E2E8F0', whiteSpace: 'nowrap' }
   const td = { fontSize: '13px', color: '#111', padding: '10px', borderBottom: '1px solid #F1F5F9', verticalAlign: 'middle' }
@@ -3463,10 +3495,10 @@ function DocumentsTable({ teacher, docs, certs, profileRow, reload, onReviewDoc,
         <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '640px' }}>
           <thead><tr>
             <th style={th}>Document</th><th style={th}>Document Sub Type</th><th style={th}>Expiry Date</th>
-            <th style={{ ...th, textAlign: 'center' }}><button disabled={busy} onClick={() => { rows.forEach(r => { if (r.status !== 'missing') window.open(editUrl(r), '_blank', 'noopener') }) }} style={{ ...headBtn, background: '#F5F3FF', color: '#6D28D9', border: '1px solid #DDD6FE' }}>Edit all</button></th>
-            <th style={{ ...th, textAlign: 'center' }}><button disabled={busy} onClick={() => bulk(doApprove)} style={{ ...headBtn, background: '#DCFCE7', color: '#166534', border: '1px solid #BBF7D0' }}>Approve all</button></th>
-            <th style={{ ...th, textAlign: 'center' }}><button disabled={busy} onClick={() => bulk(doDecline, 'Decline ALL documents and email the teacher a resubmission link?')} style={{ ...headBtn, background: '#FEE2E2', color: '#991B1B', border: '1px solid #FECACA' }}>Decline all</button></th>
-            <th style={{ ...th, textAlign: 'center' }}><button disabled={busy} onClick={() => bulk(doDelete, 'Delete ALL documents? They will show as never submitted. No email is sent.')} style={{ ...headBtn, background: '#F8FAFC', color: '#64748B', border: '1px solid #E2E8F0' }}>Delete all</button></th>
+            <th style={{ ...th, textAlign: 'center' }}><button disabled={busy} onClick={() => { const items = rows.filter(r => r.status !== 'missing').map(r => r.kind + ':' + r.id); if (items.length) window.open('/dashboard?docs=' + items.join(',') + '&tid=' + teacher.id, '_blank', 'noopener') }} style={{ ...headBtn, background: '#F5F3FF', color: '#6D28D9', border: '1px solid #DDD6FE' }}>Edit all</button></th>
+            <th style={{ ...th, textAlign: 'center' }}><button disabled={busy} onClick={bulkApprove} style={{ ...headBtn, background: '#DCFCE7', color: '#166534', border: '1px solid #BBF7D0' }}>Approve all</button></th>
+            <th style={{ ...th, textAlign: 'center' }}><button disabled={busy} onClick={bulkDecline} style={{ ...headBtn, background: '#FEE2E2', color: '#991B1B', border: '1px solid #FECACA' }}>Decline all</button></th>
+            <th style={{ ...th, textAlign: 'center' }}><button disabled={busy} onClick={bulkDelete} style={{ ...headBtn, background: '#F8FAFC', color: '#64748B', border: '1px solid #E2E8F0' }}>Delete all</button></th>
           </tr></thead>
           <tbody>
             {rows.map(r => {
@@ -3495,7 +3527,7 @@ function DocumentsTable({ teacher, docs, certs, profileRow, reload, onReviewDoc,
   )
 }
 
-function DocumentEditView({ param }) {
+function DocumentEditView({ param, embedded }) {
   const parts = (param || '').split(':')
   const kind = parts[0]; const idRaw = parts[1]
   const [rec, setRec] = useState(null)
@@ -3575,15 +3607,7 @@ function DocumentEditView({ param }) {
   const title = kind === 'photo' ? 'Profile Picture' : kind === 'cert' ? 'Certificate' : 'Document'
   const fLbl = { fontSize: '12px', color: '#64748B', display: 'block', marginBottom: '4px', fontWeight: '700' }
 
-  return (
-    <div style={{ minHeight: '100vh', background: '#F8FAFC', fontFamily: 'Tahoma, Geneva, sans-serif', color: '#111' }}>
-      <nav style={{ background: '#6D28D9', padding: '0.875rem 1.5rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <div style={{ fontFamily: "'Roboto Serif', Georgia, serif", fontSize: '20px', fontWeight: '700', color: '#fff' }}>Stuumo</div>
-          <span style={{ fontSize: '11px', background: '#fff', color: '#6D28D9', padding: '2px 10px', borderRadius: '20px', fontWeight: '700' }}>DOCUMENT</span>
-        </div>
-        <button onClick={() => window.close()} style={{ padding: '7px 16px', background: 'transparent', border: '1px solid rgba(255,255,255,0.35)', color: '#fff', borderRadius: '6px', fontSize: '13px', cursor: 'pointer' }}>Close tab</button>
-      </nav>
+  const body = (
       <div style={{ maxWidth: '1100px', margin: '0 auto', padding: '1.5rem' }}>
         <h2 style={{ fontSize: '18px', margin: '0 0 1rem' }}>{title}{rec?.full_name ? ' - ' + rec.full_name : ''}</h2>
         {loading ? <div style={{ color: '#64748B' }}>Loading...</div> : !rec ? <div style={{ color: '#991B1B' }}>Could not load this document.</div> : (
@@ -3633,6 +3657,18 @@ function DocumentEditView({ param }) {
           </div>
         )}
       </div>
+  )
+  if (embedded) return body
+  return (
+    <div style={{ minHeight: '100vh', background: '#F8FAFC', fontFamily: 'Tahoma, Geneva, sans-serif', color: '#111' }}>
+      <nav style={{ background: '#6D28D9', padding: '0.875rem 1.5rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div style={{ fontFamily: "'Roboto Serif', Georgia, serif", fontSize: '20px', fontWeight: '700', color: '#fff' }}>Stuumo</div>
+          <span style={{ fontSize: '11px', background: '#fff', color: '#6D28D9', padding: '2px 10px', borderRadius: '20px', fontWeight: '700' }}>DOCUMENT</span>
+        </div>
+        <button onClick={() => window.close()} style={{ padding: '7px 16px', background: 'transparent', border: '1px solid rgba(255,255,255,0.35)', color: '#fff', borderRadius: '6px', fontSize: '13px', cursor: 'pointer' }}>Close tab</button>
+      </nav>
+      {body}
     </div>
   )
 }
@@ -3661,6 +3697,60 @@ function ApplicationReviewPage({ teacherId, teachers, onApprove, onReject, onRev
           </div>
         )}
       </div>
+    </div>
+  )
+}
+
+
+function MultiReviewPage({ ids, teachers, onApprove, onReject, onReviewDoc, onReviewCert, onApprovePhoto, onDeclinePhoto, onDeleteDoc, onDeleteCert, onDeletePhoto }) {
+  const [active, setActive] = useState(ids[0])
+  const back = () => { window.location.href = '/dashboard' }
+  const teacher = teachers.find(t => t.id === active)
+  return (
+    <div style={{ minHeight: '100vh', background: '#F8FAFC', fontFamily: 'Tahoma, Geneva, sans-serif', color: '#111' }}>
+      <nav style={{ background: '#6D28D9', padding: '0.875rem 1.5rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div style={{ fontFamily: "'Roboto Serif', Georgia, serif", fontSize: '20px', fontWeight: '700', color: '#fff' }}>Stuumo</div>
+          <span style={{ fontSize: '11px', background: '#fff', color: '#6D28D9', padding: '2px 10px', borderRadius: '20px', fontWeight: '700' }}>APPLICATIONS</span>
+        </div>
+        <button onClick={back} style={{ padding: '7px 16px', background: 'transparent', border: '1px solid rgba(255,255,255,0.35)', color: '#fff', borderRadius: '6px', fontSize: '13px', cursor: 'pointer' }}>Close</button>
+      </nav>
+      <div style={{ maxWidth: '900px', margin: '0 auto', padding: '1.5rem' }}>
+        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '1rem' }}>
+          {ids.map((id, i) => { const t = teachers.find(x => x.id === id); return <button key={id} onClick={() => setActive(id)} style={{ padding: '7px 14px', borderRadius: '8px', border: '1px solid ' + (active === id ? '#6D28D9' : '#E2E8F0'), background: active === id ? '#6D28D9' : '#fff', color: active === id ? '#fff' : '#334155', fontSize: '13px', fontWeight: '700', cursor: 'pointer', fontFamily: 'inherit' }}>{t?.profiles?.full_name || ('Applicant ' + (i + 1))}</button> })}
+        </div>
+        {!teacher ? <div style={{ color: '#64748B', padding: '2rem', textAlign: 'center' }}>Loading application...</div> : (
+          <div style={{ background: '#fff', borderRadius: '14px', border: '1px solid #E2E8F0', padding: '1.5rem' }}>
+            <ApplicationDetail key={active} teacher={teacher}
+              onApprove={(...a) => { onApprove(...a) }}
+              onReject={(...a) => { onReject(...a) }}
+              onReviewDoc={onReviewDoc} onReviewCert={onReviewCert} onApprovePhoto={onApprovePhoto} onDeclinePhoto={onDeclinePhoto}
+              onDeleteDoc={onDeleteDoc} onDeleteCert={onDeleteCert} onDeletePhoto={onDeletePhoto} />
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function MultiDocEditView({ params }) {
+  const [active, setActive] = useState(params[0])
+  const labelFor = (pr) => { const k = (pr || '').split(':')[0]; return k === 'photo' ? 'Profile photo' : k === 'cert' ? 'Certificate' : 'Document' }
+  return (
+    <div style={{ minHeight: '100vh', background: '#F8FAFC', fontFamily: 'Tahoma, Geneva, sans-serif', color: '#111' }}>
+      <nav style={{ background: '#6D28D9', padding: '0.875rem 1.5rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div style={{ fontFamily: "'Roboto Serif', Georgia, serif", fontSize: '20px', fontWeight: '700', color: '#fff' }}>Stuumo</div>
+          <span style={{ fontSize: '11px', background: '#fff', color: '#6D28D9', padding: '2px 10px', borderRadius: '20px', fontWeight: '700' }}>DOCUMENTS</span>
+        </div>
+        <button onClick={() => window.close()} style={{ padding: '7px 16px', background: 'transparent', border: '1px solid rgba(255,255,255,0.35)', color: '#fff', borderRadius: '6px', fontSize: '13px', cursor: 'pointer' }}>Close tab</button>
+      </nav>
+      <div style={{ maxWidth: '1100px', margin: '0 auto', padding: '1.5rem 1.5rem 0' }}>
+        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '0.5rem' }}>
+          {params.map((pr, i) => <button key={pr} onClick={() => setActive(pr)} style={{ padding: '7px 14px', borderRadius: '8px', border: '1px solid ' + (active === pr ? '#6D28D9' : '#E2E8F0'), background: active === pr ? '#6D28D9' : '#fff', color: active === pr ? '#fff' : '#334155', fontSize: '13px', fontWeight: '700', cursor: 'pointer', fontFamily: 'inherit' }}>{labelFor(pr)} {i + 1}</button>)}
+        </div>
+      </div>
+      <DocumentEditView key={active} param={active} embedded />
     </div>
   )
 }
