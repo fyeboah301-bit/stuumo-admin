@@ -449,40 +449,6 @@ function ApplicationDetail({ teacher, onApprove, onReject, onReviewDoc, onReview
 
       <PayoutInfo teacher={teacher} />
 
-      <DrawerSection title="Upload ID / document on behalf">
-        <div style={{ background: '#F8FAFC', borderRadius: '10px', padding: '14px', border: '1px solid #E2E8F0', marginBottom: '12px' }}>
-          <div style={{ fontSize: '12px', fontWeight: '700', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '10px' }}>Upload document for this teacher</div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            <select style={{ ...formInp, cursor: 'pointer' }} value={docType} onChange={e => setDocType(e.target.value)}>
-              {["National ID","Passport","Police Clearance","Background Check","Driver's License","Voter ID","Other"].map(t => <option key={t} value={t}>{t}</option>)}
-            </select>
-            <div style={{ border: '2px dashed #CBD5E1', borderRadius: '8px', padding: '12px', background: '#fff', textAlign: 'center' }}>
-              <input type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={e => setDocFile(e.target.files[0])} style={{ fontSize: '13px', cursor: 'pointer', color: '#374151' }} />
-              {docFile && <p style={{ fontSize: '12px', color: '#166534', marginTop: '6px', fontWeight: '600', marginBottom: 0 }}>📎 {docFile.name}</p>}
-            </div>
-            <button onClick={uploadDoc} disabled={uploading || !docFile} style={{ ...btnGreen, padding: '8px', opacity: !docFile ? 0.5 : 1, cursor: !docFile ? 'not-allowed' : 'pointer' }}>{uploading ? '⏳ Uploading...' : '⬆ Upload & auto-approve'}</button>
-          </div>
-        </div>
-      </DrawerSection>
-
-      <DrawerSection title={`Teaching Certificates (${teachingCerts.length}) — upload on behalf`}>
-        <div style={{ background: '#F8FAFC', borderRadius: '10px', padding: '14px', border: '1px solid #E2E8F0', marginBottom: '12px' }}>
-          <div style={{ fontSize: '12px', fontWeight: '700', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '10px' }}>Upload certificate for this teacher</div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            <select style={{ ...formInp, cursor: 'pointer' }} value={certType} onChange={e => setCertType(e.target.value)}>
-              <option value="teaching">Teaching certificate</option>
-              <option value="academic">Academic degree</option>
-            </select>
-            <input style={formInp} placeholder="Certificate name (e.g. PGDE — UEW)" value={certName} onChange={e => setCertName(e.target.value)} />
-            <div style={{ border: '2px dashed #CBD5E1', borderRadius: '8px', padding: '12px', background: '#fff', textAlign: 'center' }}>
-              <input type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={e => setCertFile(e.target.files[0])} style={{ fontSize: '13px', cursor: 'pointer', color: '#374151' }} />
-              {certFile && <p style={{ fontSize: '12px', color: '#166534', marginTop: '6px', fontWeight: '600', marginBottom: 0 }}>📎 {certFile.name}</p>}
-            </div>
-            <button onClick={uploadCert} disabled={uploading || !certFile || !certName} style={{ ...btnGreen, padding: '8px', opacity: (!certFile || !certName) ? 0.5 : 1, cursor: (!certFile || !certName) ? 'not-allowed' : 'pointer' }}>{uploading ? '⏳ Uploading...' : '⬆ Upload & auto-approve'}</button>
-          </div>
-        </div>
-      </DrawerSection>
-
       {videos.length > 0 && (
         <DrawerSection title={`Pitch Videos (${videos.length})`}>
           {videos.map(v => (
@@ -3485,17 +3451,14 @@ function DocumentsTable({ teacher, docs, certs, profileRow, reload, onReviewDoc,
 
   return (
     <DrawerSection title="Documents">
-      <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '10px' }}>
-        <button disabled={busy} onClick={() => { rows.forEach(r => { if (r.status !== 'missing') window.open(editUrl(r), '_blank', 'noopener') }) }} style={{ ...headBtn, background: '#F5F3FF', color: '#6D28D9', border: '1px solid #DDD6FE' }}>Edit all</button>
-        <button disabled={busy} onClick={() => bulk(doApprove)} style={{ ...headBtn, background: '#DCFCE7', color: '#166534', border: '1px solid #BBF7D0' }}>Approve all</button>
-        <button disabled={busy} onClick={() => bulk(doDecline, 'Decline ALL documents and email the teacher a resubmission link?')} style={{ ...headBtn, background: '#FEE2E2', color: '#991B1B', border: '1px solid #FECACA' }}>Decline all</button>
-        <button disabled={busy} onClick={() => bulk(doDelete, 'Delete ALL documents? They will show as never submitted. No email is sent.')} style={{ ...headBtn, background: '#F8FAFC', color: '#64748B', border: '1px solid #E2E8F0' }}>Delete all</button>
-      </div>
       <div style={{ overflowX: 'auto' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '640px' }}>
           <thead><tr>
             <th style={th}>Document</th><th style={th}>Document Sub Type</th><th style={th}>Expiry Date</th>
-            <th style={{ ...th, textAlign: 'center' }}>Edit</th><th style={{ ...th, textAlign: 'center' }}>Approve</th><th style={{ ...th, textAlign: 'center' }}>Decline</th><th style={{ ...th, textAlign: 'center' }}>Delete</th>
+            <th style={{ ...th, textAlign: 'center' }}><button disabled={busy} onClick={() => { rows.forEach(r => { if (r.status !== 'missing') window.open(editUrl(r), '_blank', 'noopener') }) }} style={{ ...headBtn, background: '#F5F3FF', color: '#6D28D9', border: '1px solid #DDD6FE' }}>Edit all</button></th>
+            <th style={{ ...th, textAlign: 'center' }}><button disabled={busy} onClick={() => bulk(doApprove)} style={{ ...headBtn, background: '#DCFCE7', color: '#166534', border: '1px solid #BBF7D0' }}>Approve all</button></th>
+            <th style={{ ...th, textAlign: 'center' }}><button disabled={busy} onClick={() => bulk(doDecline, 'Decline ALL documents and email the teacher a resubmission link?')} style={{ ...headBtn, background: '#FEE2E2', color: '#991B1B', border: '1px solid #FECACA' }}>Decline all</button></th>
+            <th style={{ ...th, textAlign: 'center' }}><button disabled={busy} onClick={() => bulk(doDelete, 'Delete ALL documents? They will show as never submitted. No email is sent.')} style={{ ...headBtn, background: '#F8FAFC', color: '#64748B', border: '1px solid #E2E8F0' }}>Delete all</button></th>
           </tr></thead>
           <tbody>
             {rows.map(r => (
@@ -3526,6 +3489,7 @@ function DocumentEditView({ param }) {
   const [saving, setSaving] = useState(false)
   const [msg, setMsg] = useState('')
   const [form, setForm] = useState({})
+  const [replacing, setReplacing] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -3559,6 +3523,36 @@ function DocumentEditView({ param }) {
       else if (kind === 'cert') await supabase.from('certificates').update({ certificate_name: form.certificate_name, certificate_type: form.certificate_type, education_level: form.education_level || null }).eq('id', idRaw)
       setMsg('✅ Saved. Your change is now on the application review page - you can close this tab.')
     } catch (e) { setMsg('Error: ' + (e?.message || e)) } finally { setSaving(false) }
+  }
+
+  const replaceDoc = async (file) => {
+    if (!file) return
+    setReplacing(true); setMsg('')
+    try {
+      const ext = file.name.split('.').pop()
+      if (kind === 'doc') {
+        const path = `${rec.teacher_id}/${Date.now()}.${ext}`
+        const { error } = await supabase.storage.from('teacher-ids').upload(path, file, { upsert: true })
+        if (error) throw error
+        await supabase.from('teacher_documents').update({ file_url: path }).eq('id', idRaw)
+        setRec(r => ({ ...r, file_url: path })); setFileSrc(await resolvePrivateDoc(path))
+      } else if (kind === 'cert') {
+        const path = `${rec.teacher_id}/${Date.now()}.${ext}`
+        const { error } = await supabase.storage.from('certificates').upload(path, file, { upsert: true })
+        if (error) throw error
+        const { data } = supabase.storage.from('certificates').getPublicUrl(path)
+        await supabase.from('certificates').update({ file_url: data.publicUrl }).eq('id', idRaw)
+        setRec(r => ({ ...r, file_url: data.publicUrl })); setFileSrc(data.publicUrl)
+      } else if (kind === 'photo') {
+        const path = `${idRaw}/${Date.now()}.${ext}`
+        const { error } = await supabase.storage.from('avatars').upload(path, file, { upsert: true })
+        if (error) throw error
+        const { data } = supabase.storage.from('avatars').getPublicUrl(path)
+        await supabase.from('profiles').update({ avatar_url: data.publicUrl }).eq('id', idRaw)
+        setFileSrc(data.publicUrl)
+      }
+      setMsg('✅ Document replaced. Reload the review page to see it there.')
+    } catch (e) { setMsg('Error: ' + (e?.message || e)) } finally { setReplacing(false) }
   }
 
   const srcName = kind === 'doc' ? (rec?.file_url || '') : (fileSrc || '')
@@ -3614,6 +3608,12 @@ function DocumentEditView({ param }) {
                 : isImage ? <img src={fileSrc} alt="Document" style={{ maxWidth: '100%', borderRadius: '10px', border: '1px solid #E2E8F0' }} />
                 : <iframe src={fileSrc} title="Document" style={{ width: '100%', height: '70vh', border: '1px solid #E2E8F0', borderRadius: '10px' }} />}
               {fileSrc && <div style={{ marginTop: '10px' }}><a href={fileSrc} target="_blank" rel="noreferrer" style={{ fontSize: '12px', color: '#6D28D9', fontWeight: '700' }}>Open file in new tab</a></div>}
+              <div style={{ marginTop: '14px', borderTop: '1px solid #F1F5F9', paddingTop: '12px' }}>
+                <label style={{ ...btnGhost, cursor: replacing ? 'wait' : 'pointer', display: 'inline-block' }}>
+                  {replacing ? 'Uploading...' : 'Replace Document'}
+                  <input type="file" accept=".pdf,.jpg,.jpeg,.png" style={{ display: 'none' }} disabled={replacing} onChange={e => { if (e.target.files && e.target.files[0]) replaceDoc(e.target.files[0]); e.target.value = '' }} />
+                </label>
+              </div>
             </div>
           </div>
         )}
