@@ -1934,26 +1934,28 @@ function BookingsTab({ bookings, onMarkPayout, onUpdateStatus }) {
         <span style={{ fontSize: '13px', color: '#64748B' }}>{filtered.length} booking{filtered.length !== 1 ? 's' : ''}</span>
         <button onClick={() => exportCSV(filtered.map(b => ({ client: b.profiles?.full_name, teacher: b.teachers?.profiles?.full_name, subject: b.subject, status: b.status, scheduled: b.session_date ? `${b.session_date}${b.start_time ? ' ' + b.start_time.slice(0, 5) : ''}` : '', amount: b.amount, commission: b.commission_amount, payout: b.teacher_payout, payment: b.payment_status, payout_status: b.payout_status, date: b.created_at })), 'bookings.csv')} style={btnExport}>⬇ CSV</button>
       </div>
-      {filtered.map(b => (
-        <div key={b.id} style={{ background: '#fff', borderRadius: '12px', padding: '1rem 1.5rem', border: `1px solid ${b.status === 'pending' ? '#C4B5FD' : '#E2E8F0'}`, display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
-          <div style={{ flex: 1, minWidth: '200px' }}>
-            <div style={{ fontSize: '15px', fontWeight: '600', color: '#111', marginBottom: '4px' }}>{b.profiles?.full_name} → {b.teachers?.profiles?.full_name}</div>
-            <div style={{ fontSize: '13px', color: '#64748B', marginBottom: '2px' }}>📚 {b.subject}</div>
-            {b.session_date && <div style={{ fontSize: '12px', color: '#6D28D9', fontWeight: '700', marginBottom: '2px' }}>🗓️ {new Date(b.session_date + 'T00:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}{b.start_time ? ` · ${b.start_time.slice(0, 5)}` : ''}</div>}
-            <div style={{ fontSize: '12px', color: '#94A3B8' }}>{b.session_date ? 'Requested ' : ''}{new Date(b.created_at).toLocaleDateString()}</div>
-          </div>
-          {b.amount > 0 && <div style={{ textAlign: 'right' }}><div style={{ fontSize: '15px', fontWeight: '700', color: '#6D28D9' }}>GH₵ {b.amount}</div>{b.teacher_payout > 0 && <div style={{ fontSize: '11px', color: '#64748B' }}>Payout: GH₵ {(b.teacher_payout||0).toFixed(2)}</div>}</div>}
-          <StatusBadge status={b.status} />
-          {b.status === 'pending' && <>
-            <button onClick={() => onUpdateStatus(b.id, 'confirmed')} style={btnGreen}>✓ Accept</button>
-            <button onClick={() => onUpdateStatus(b.id, 'declined')} style={btnRed}>✗ Decline</button>
-          </>}
-          {b.status !== 'cancelled' && b.payment_status === 'paid' && b.payout_status === 'pending' && <button onClick={() => onMarkPayout(b.id)} style={btnGreen}>Mark paid out</button>}
-          {b.refund_status === 'pending' && <span style={{ fontSize: '12px', fontWeight: '700', color: '#991B1B', background: '#FEE2E2', border: '1px solid #FECACA', padding: '4px 10px', borderRadius: '20px' }}>⚠ Refund owed</span>}
-          {b.refund_status === 'refunded' && <span style={{ fontSize: '12px', fontWeight: '700', color: '#166534', background: '#DCFCE7', border: '1px solid #BBF7D0', padding: '4px 10px', borderRadius: '20px' }}>✓ Refunded</span>}
+      {filtered.length === 0 ? <Empty text="No bookings found." /> : (
+        <div style={tableWrap}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '920px' }}>
+            <thead><tr><th style={tTh}>Client → Teacher</th><th style={tTh}>Subject</th><th style={tTh}>Scheduled</th><th style={tTh}>Amount</th><th style={tTh}>Status</th><th style={{ ...tTh, textAlign: 'right' }}>Actions</th></tr></thead>
+            <tbody>
+              {filtered.map(b => (
+                <tr key={b.id}>
+                  <td style={{ ...tTd, fontWeight: '600' }}>{b.profiles?.full_name} → {b.teachers?.profiles?.full_name}<div style={{ fontSize: '11px', color: '#94A3B8', fontWeight: '400' }}>{new Date(b.created_at).toLocaleDateString()}</div></td>
+                  <td style={tTd}>{b.subject || '-'}</td>
+                  <td style={tTd}>{b.session_date ? new Date(b.session_date + 'T00:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) + (b.start_time ? ' · ' + b.start_time.slice(0, 5) : '') : '-'}</td>
+                  <td style={tTd}>{b.amount > 0 ? <div><div style={{ fontWeight: '700', color: '#6D28D9' }}>GH₵ {b.amount}</div>{b.teacher_payout > 0 && <div style={{ fontSize: '11px', color: '#64748B' }}>Payout GH₵ {(b.teacher_payout||0).toFixed(2)}</div>}</div> : '-'}</td>
+                  <td style={tTd}><StatusBadge status={b.status} />{b.refund_status === 'pending' && <div style={{ fontSize: '11px', color: '#991B1B', fontWeight: '700', marginTop: '3px' }}>⚠ Refund owed</div>}{b.refund_status === 'refunded' && <div style={{ fontSize: '11px', color: '#166534', fontWeight: '700', marginTop: '3px' }}>✓ Refunded</div>}</td>
+                  <td style={{ ...tTd, textAlign: 'right', whiteSpace: 'nowrap' }}>
+                    {b.status === 'pending' && <><button onClick={() => onUpdateStatus(b.id, 'confirmed')} style={{ ...btnGreen, padding: '6px 12px', marginRight: '4px' }}>Accept</button><button onClick={() => onUpdateStatus(b.id, 'declined')} style={{ ...btnRed, padding: '6px 12px', marginRight: '4px' }}>Decline</button></>}
+                    {b.status !== 'cancelled' && b.payment_status === 'paid' && b.payout_status === 'pending' && <button onClick={() => onMarkPayout(b.id)} style={{ ...btnGreen, padding: '6px 12px' }}>Mark paid out</button>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-      ))}
-      {filtered.length === 0 && <Empty text="No bookings found." />}
+      )}
     </div>
   )
 }
@@ -2101,21 +2103,25 @@ function PaymentsTab({ payments }) {
         <span style={{ fontSize: '13px', color: '#64748B' }}>{filtered.length} transaction{filtered.length !== 1 ? 's' : ''}</span>
         <button onClick={() => exportCSV(filtered.map(p => ({ reference: p.reference, amount: p.amount, commission: p.commission_amount, teacher_payout: p.teacher_payout, status: p.status, date: p.created_at })), 'payments.csv')} style={btnExport}>⬇ CSV</button>
       </div>
-      {filtered.map(p => (
-        <div key={p.id} style={{ background: '#fff', borderRadius: '12px', padding: '1rem 1.5rem', border: '1px solid #E2E8F0', display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
-          <div style={{ flex: 1, minWidth: '200px' }}>
-            <div style={{ fontSize: '14px', fontWeight: '600', color: '#111', marginBottom: '4px', fontFamily: 'monospace' }}>{p.reference}</div>
-            <div style={{ fontSize: '12px', color: '#94A3B8' }}>{new Date(p.created_at).toLocaleString()}</div>
-          </div>
-          <div style={{ textAlign: 'right' }}>
-            <div style={{ fontFamily: 'Georgia, serif', fontSize: '16px', fontWeight: '700', color: '#6D28D9' }}>GH₵ {p.amount}</div>
-            {p.commission_amount > 0 && <div style={{ fontSize: '11px', color: '#166534' }}>Commission: GH₵ {(p.commission_amount||0).toFixed(2)}</div>}
-            {p.teacher_payout > 0 && <div style={{ fontSize: '11px', color: '#64748B' }}>Payout: GH₵ {(p.teacher_payout||0).toFixed(2)}</div>}
-          </div>
-          <StatusBadge status={p.status} />
+      {filtered.length === 0 ? <Empty text="No payments found." /> : (
+        <div style={tableWrap}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '820px' }}>
+            <thead><tr><th style={tTh}>Reference</th><th style={tTh}>Date</th><th style={{ ...tTh, textAlign: 'right' }}>Amount</th><th style={{ ...tTh, textAlign: 'right' }}>Commission</th><th style={{ ...tTh, textAlign: 'right' }}>Payout</th><th style={tTh}>Status</th></tr></thead>
+            <tbody>
+              {filtered.map(p => (
+                <tr key={p.id}>
+                  <td style={{ ...tTd, fontFamily: 'monospace' }}>{p.reference}</td>
+                  <td style={tTd}>{new Date(p.created_at).toLocaleString()}</td>
+                  <td style={{ ...tTd, textAlign: 'right', fontWeight: '700', color: '#6D28D9' }}>GH₵ {p.amount}</td>
+                  <td style={{ ...tTd, textAlign: 'right', color: '#166534' }}>{p.commission_amount > 0 ? 'GH₵ ' + (p.commission_amount||0).toFixed(2) : '-'}</td>
+                  <td style={{ ...tTd, textAlign: 'right' }}>{p.teacher_payout > 0 ? 'GH₵ ' + (p.teacher_payout||0).toFixed(2) : '-'}</td>
+                  <td style={tTd}><StatusBadge status={p.status} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-      ))}
-      {filtered.length === 0 && <Empty text="No payments found." />}
+      )}
     </div>
   )
 }
@@ -2148,18 +2154,25 @@ function RefundsTab({ bookings, onMarkRefunded }) {
 
       {filtered.length === 0 ? (
         <Empty text={f === 'pending' ? '🎉 No refunds owed.' : 'No refunds found.'} />
-      ) : filtered.map(b => (
-        <div key={b.id} style={{ background: '#fff', borderRadius: '12px', padding: '1rem 1.5rem', border: `1px solid ${b.refund_status === 'pending' ? '#FECACA' : '#E2E8F0'}`, display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
-          <div style={{ flex: 1, minWidth: '200px' }}>
-            <div style={{ fontSize: '15px', fontWeight: '600', color: '#111', marginBottom: '4px' }}>{b.profiles?.full_name || 'Learner'} <span style={{ color: '#94A3B8', fontWeight: '400' }}>— {b.subject}</span></div>
-            <div style={{ fontSize: '12px', color: '#94A3B8' }}>Teacher: {b.teachers?.profiles?.full_name || '—'}{b.session_date ? ` · was ${new Date(b.session_date + 'T00:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}` : ''}</div>
-          </div>
-          <div style={{ textAlign: 'right' }}><div style={{ fontSize: '15px', fontWeight: '700', color: '#991B1B' }}>GH₵ {(b.amount || 0).toFixed(2)}</div></div>
-          {b.refund_status === 'pending'
-            ? <button onClick={() => setConfirmTarget(b)} style={btnGreen}>Mark refunded</button>
-            : <StatusBadge status="refunded" />}
+      ) : (
+        <div style={tableWrap}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '820px' }}>
+            <thead><tr><th style={tTh}>Learner</th><th style={tTh}>Subject</th><th style={tTh}>Teacher</th><th style={{ ...tTh, textAlign: 'right' }}>Amount</th><th style={tTh}>Status</th><th style={{ ...tTh, textAlign: 'right' }}>Action</th></tr></thead>
+            <tbody>
+              {filtered.map(b => (
+                <tr key={b.id} style={{ background: b.refund_status === 'pending' ? '#FFF5F5' : 'transparent' }}>
+                  <td style={{ ...tTd, fontWeight: '600' }}>{b.profiles?.full_name || 'Learner'}</td>
+                  <td style={tTd}>{b.subject || '-'}</td>
+                  <td style={tTd}>{b.teachers?.profiles?.full_name || '-'}{b.session_date ? ' · was ' + new Date(b.session_date + 'T00:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : ''}</td>
+                  <td style={{ ...tTd, textAlign: 'right', fontWeight: '700', color: '#991B1B' }}>GH₵ {(b.amount || 0).toFixed(2)}</td>
+                  <td style={tTd}><StatusBadge status={b.refund_status === 'pending' ? 'pending' : 'refunded'} /></td>
+                  <td style={{ ...tTd, textAlign: 'right' }}>{b.refund_status === 'pending' ? <button onClick={() => setConfirmTarget(b)} style={{ ...btnGreen, padding: '6px 12px' }}>Mark refunded</button> : <span style={{ color: '#94A3B8' }}>-</span>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-      ))}
+      )}
 
       {confirmTarget && (
         <div onClick={() => setConfirmTarget(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 3000, padding: '1rem' }}>
@@ -2223,21 +2236,25 @@ function PayoutsTab({ bookings, onMarkPayout }) {
         <span style={{ fontSize: '13px', color: '#64748B' }}>{filtered.length} payout{filtered.length !== 1 ? 's' : ''}</span>
         <button onClick={() => exportCSV(filtered.map(b => ({ teacher: b.teachers?.profiles?.full_name, subject: b.subject, client: b.profiles?.full_name, gross_amount: b.amount, commission: b.commission_amount, teacher_payout: b.teacher_payout, payout_status: b.payout_status, date: b.created_at })), 'payouts.csv')} style={btnExport}>⬇ CSV</button>
       </div>
-      {filtered.length === 0 ? <Empty text={f.status === 'pending' ? '🎉 No pending payouts.' : 'No payouts found.'} /> : filtered.map(b => (
-        <div key={b.id} style={{ background: '#fff', borderRadius: '12px', padding: '1rem 1.5rem', border: `1px solid ${b.payout_status === 'pending' ? '#FDE68A' : '#E2E8F0'}`, display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
-          <div style={{ flex: 1, minWidth: '200px' }}>
-            <div style={{ fontSize: '15px', fontWeight: '700', color: '#111', marginBottom: '4px' }}>{b.teachers?.profiles?.full_name}</div>
-            <div style={{ fontSize: '13px', color: '#64748B', marginBottom: '2px' }}>📚 {b.subject} · Client: {b.profiles?.full_name}</div>
-            <div style={{ fontSize: '12px', color: '#94A3B8' }}>{new Date(b.created_at).toLocaleDateString()}</div>
-          </div>
-          <div style={{ textAlign: 'right' }}>
-            <div style={{ fontFamily: 'Georgia, serif', fontSize: '17px', fontWeight: '700', color: '#166534' }}>GH₵ {(b.teacher_payout||0).toFixed(2)}</div>
-            <div style={{ fontSize: '11px', color: '#64748B' }}>of GH₵ {b.amount} · comm GH₵ {(b.commission_amount||0).toFixed(2)}</div>
-          </div>
-          <StatusBadge status={b.payout_status === 'paid' ? 'paid' : 'pending'} />
-          {b.payout_status === 'pending' && <button onClick={() => onMarkPayout(b.id)} style={btnGreen}>Mark paid out</button>}
+      {filtered.length === 0 ? <Empty text={f.status === 'pending' ? '🎉 No pending payouts.' : 'No payouts found.'} /> : (
+        <div style={tableWrap}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '880px' }}>
+            <thead><tr><th style={tTh}>Teacher</th><th style={tTh}>Subject · Client</th><th style={tTh}>Date</th><th style={{ ...tTh, textAlign: 'right' }}>Payout</th><th style={tTh}>Status</th><th style={{ ...tTh, textAlign: 'right' }}>Action</th></tr></thead>
+            <tbody>
+              {filtered.map(b => (
+                <tr key={b.id}>
+                  <td style={{ ...tTd, fontWeight: '700' }}>{b.teachers?.profiles?.full_name}</td>
+                  <td style={tTd}>{b.subject} · {b.profiles?.full_name}</td>
+                  <td style={tTd}>{new Date(b.created_at).toLocaleDateString()}</td>
+                  <td style={{ ...tTd, textAlign: 'right' }}><div style={{ fontWeight: '700', color: '#166534' }}>GH₵ {(b.teacher_payout||0).toFixed(2)}</div><div style={{ fontSize: '11px', color: '#64748B' }}>of GH₵ {b.amount} · comm GH₵ {(b.commission_amount||0).toFixed(2)}</div></td>
+                  <td style={tTd}><StatusBadge status={b.payout_status === 'paid' ? 'paid' : 'pending'} /></td>
+                  <td style={{ ...tTd, textAlign: 'right' }}>{b.payout_status === 'pending' ? <button onClick={() => onMarkPayout(b.id)} style={{ ...btnGreen, padding: '6px 12px' }}>Mark paid out</button> : <span style={{ color: '#94A3B8' }}>-</span>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-      ))}
+      )}
     </div>
   )
 }
@@ -2275,18 +2292,25 @@ function ReferralsTab({ referrals, onUpdate }) {
         <span style={{ fontSize: '13px', color: '#64748B' }}>{filtered.length} referral{filtered.length !== 1 ? 's' : ''}</span>
         <button onClick={() => exportCSV(filtered.map(r => ({ referrer: r.referrer?.full_name, referred: r.referred?.full_name, referred_role: r.referred?.role, reward_type: r.reward_type, reward_status: r.reward_status, date: r.created_at })), 'referrals.csv')} style={btnExport}>⬇ CSV</button>
       </div>
-      {filtered.length === 0 ? <Empty text="No referrals found." /> : filtered.map(r => (
-        <div key={r.id} style={{ background: '#fff', borderRadius: '12px', padding: '1rem 1.5rem', border: '1px solid #E2E8F0', display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
-          <div style={{ flex: 1, minWidth: '200px' }}>
-            <div style={{ fontSize: '15px', fontWeight: '600', color: '#111', marginBottom: '4px' }}>{r.referrer?.full_name} → {r.referred?.full_name}</div>
-            <div style={{ fontSize: '13px', color: '#64748B', marginBottom: '2px' }}>Referred as <span style={{ textTransform: 'capitalize' }}>{r.referred?.role}</span> · {r.reward_type}</div>
-            <div style={{ fontSize: '12px', color: '#94A3B8' }}>{new Date(r.created_at).toLocaleDateString()}</div>
-          </div>
-          <StatusBadge status={r.reward_status} />
-          {r.reward_status === 'pending' && <button onClick={() => onUpdate(r.id, 'paid')} style={btnGreen}>Mark paid</button>}
-          {r.reward_status === 'paid' && <button onClick={() => onUpdate(r.id, 'pending')} style={btnYellow}>Mark pending</button>}
+      {filtered.length === 0 ? <Empty text="No referrals found." /> : (
+        <div style={tableWrap}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '820px' }}>
+            <thead><tr><th style={tTh}>Referrer → Referred</th><th style={tTh}>Role</th><th style={tTh}>Reward</th><th style={tTh}>Date</th><th style={tTh}>Status</th><th style={{ ...tTh, textAlign: 'right' }}>Action</th></tr></thead>
+            <tbody>
+              {filtered.map(r => (
+                <tr key={r.id}>
+                  <td style={{ ...tTd, fontWeight: '600' }}>{r.referrer?.full_name} → {r.referred?.full_name}</td>
+                  <td style={{ ...tTd, textTransform: 'capitalize' }}>{r.referred?.role || '-'}</td>
+                  <td style={tTd}>{r.reward_type || '-'}</td>
+                  <td style={tTd}>{new Date(r.created_at).toLocaleDateString()}</td>
+                  <td style={tTd}><StatusBadge status={r.reward_status} /></td>
+                  <td style={{ ...tTd, textAlign: 'right' }}>{r.reward_status === 'pending' ? <button onClick={() => onUpdate(r.id, 'paid')} style={{ ...btnGreen, padding: '6px 12px' }}>Mark paid</button> : <button onClick={() => onUpdate(r.id, 'pending')} style={{ ...btnYellow, padding: '6px 12px' }}>Mark pending</button>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-      ))}
+      )}
     </div>
   )
 }
@@ -2454,24 +2478,30 @@ function FlagsTab({ flags, onUpdate, onRefresh, setMessage, log }) {
         <span style={{ fontSize: '13px', color: '#64748B' }}>{filtered.length} flag{filtered.length !== 1 ? 's' : ''}</span>
         <button onClick={() => exportCSV(filtered.map(fl => ({ type: fl.target_type, reason: fl.reason, reporter: fl.reporter?.full_name, status: fl.status, date: fl.created_at })), 'flags.csv')} style={btnExport}>⬇ CSV</button>
       </div>
-      {filtered.length === 0 ? <Empty text={f.status === 'pending' ? '🎉 No pending flags.' : 'No flags found.'} /> : filtered.map(fl => (
-        <div key={fl.id} style={{ background: fl.status === 'pending' ? '#FFF5F5' : '#fff', borderRadius: '12px', padding: '1.25rem 1.5rem', border: `1px solid ${selected.has(fl.id) ? '#C4B5FD' : fl.status === 'pending' ? '#FECACA' : '#E2E8F0'}`, display: 'flex', alignItems: 'flex-start', gap: '1rem', flexWrap: 'wrap' }}>
-          {fl.status === 'pending' && <input type="checkbox" checked={selected.has(fl.id)} onChange={() => toggle(fl.id)} style={{ width: '16px', height: '16px', cursor: 'pointer', flexShrink: 0, marginTop: '3px' }} />}
-          <div style={{ flex: 1, minWidth: '200px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
-              <span style={{ fontSize: '14px', fontWeight: '700', color: '#111' }}>🚩 {fl.target_type} report</span>
-              <StatusBadge status={fl.status} />
-            </div>
-            <div style={{ fontSize: '14px', color: '#374151', marginBottom: '6px', lineHeight: '1.6' }}>{fl.reason}</div>
-            <div style={{ fontSize: '12px', color: '#94A3B8' }}>Reported by {fl.reporter?.full_name || 'Unknown'} · {new Date(fl.created_at).toLocaleDateString()}</div>
-          </div>
-          <div style={{ display: 'flex', gap: '6px', flexShrink: 0, flexWrap: 'wrap' }}>
-            {fl.status !== 'resolved' && <button onClick={() => onUpdate(fl.id, 'resolved')} style={btnGreen}>Resolve</button>}
-            {fl.status !== 'dismissed' && <button onClick={() => onUpdate(fl.id, 'dismissed')} style={btnGhost}>Dismiss</button>}
-            {fl.status !== 'pending' && <button onClick={() => onUpdate(fl.id, 'pending')} style={btnRed}>Reopen</button>}
-          </div>
+      {filtered.length === 0 ? <Empty text={f.status === 'pending' ? '🎉 No pending flags.' : 'No flags found.'} /> : (
+        <div style={tableWrap}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '880px' }}>
+            <thead><tr><th style={{ ...tTh, width: '34px' }}></th><th style={tTh}>Type</th><th style={tTh}>Reason</th><th style={tTh}>Reporter</th><th style={tTh}>Date</th><th style={tTh}>Status</th><th style={{ ...tTh, textAlign: 'right' }}>Actions</th></tr></thead>
+            <tbody>
+              {filtered.map(fl => (
+                <tr key={fl.id} style={{ background: fl.status === 'pending' ? '#FFF5F5' : 'transparent' }}>
+                  <td style={{ ...tTd, textAlign: 'center' }}>{fl.status === 'pending' && <input type="checkbox" checked={selected.has(fl.id)} onChange={() => toggle(fl.id)} />}</td>
+                  <td style={{ ...tTd, fontWeight: '700', whiteSpace: 'nowrap' }}>🚩 {fl.target_type}</td>
+                  <td style={{ ...tTd, maxWidth: '300px', whiteSpace: 'normal' }}>{fl.reason}</td>
+                  <td style={tTd}>{fl.reporter?.full_name || 'Unknown'}</td>
+                  <td style={tTd}>{new Date(fl.created_at).toLocaleDateString()}</td>
+                  <td style={tTd}><StatusBadge status={fl.status} /></td>
+                  <td style={{ ...tTd, textAlign: 'right', whiteSpace: 'nowrap' }}>
+                    {fl.status !== 'resolved' && <button onClick={() => onUpdate(fl.id, 'resolved')} style={{ ...btnGreen, padding: '6px 12px', marginRight: '4px' }}>Resolve</button>}
+                    {fl.status !== 'dismissed' && <button onClick={() => onUpdate(fl.id, 'dismissed')} style={{ ...btnGhost, padding: '6px 12px', marginRight: '4px' }}>Dismiss</button>}
+                    {fl.status !== 'pending' && <button onClick={() => onUpdate(fl.id, 'pending')} style={{ ...btnRed, padding: '6px 12px' }}>Reopen</button>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-      ))}
+      )}
     </div>
   )
 }
