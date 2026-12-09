@@ -1024,7 +1024,7 @@ export default function Dashboard() {
   const GENERAL_DECLINE = 'Unfortunately, your application has been declined as you did not meet the required criteria at this time.'
   const reviewDoc = async (docId, status, teacherId) => {
     await supabase.from('teacher_documents').update({ status }).eq('id', docId)
-    if (status === 'rejected' && teacherId) {
+    if ((status === 'rejected' || status === 'declined') && teacherId) {
       await supabase.from('teachers').update({ application_stage: 'resubmission_needed' }).eq('id', teacherId)
       await supabase.from('notifications').insert({ user_id: teacherId, title: 'Document needs resubmission', message: 'A document on your application was not approved. Check your email for a secure link to re-upload it.', type: 'document', link: '/dashboard' })
       const { data: prof } = await supabase.from('profiles').select('full_name').eq('id', teacherId).single()
@@ -1040,7 +1040,7 @@ export default function Dashboard() {
       const { data: cert } = await supabase.from('certificates').select('education_level').eq('id', certId).single()
       if (cert?.education_level) await supabase.from('teachers').update({ education_level: cert.education_level, pending_education_level: null }).eq('id', teacherId)
     }
-    if (status === 'rejected' && teacherId) {
+    if ((status === 'rejected' || status === 'declined') && teacherId) {
       await supabase.from('teachers').update({ application_stage: 'resubmission_needed' }).eq('id', teacherId)
       await supabase.from('notifications').insert({ user_id: teacherId, title: 'Certificate needs resubmission', message: 'A certificate on your application was not approved. Check your email for a secure link to re-upload it.', type: 'certificate', link: '/dashboard' })
       const { data: prof } = await supabase.from('profiles').select('full_name').eq('id', teacherId).single()
@@ -1059,12 +1059,16 @@ export default function Dashboard() {
     showMsg('✅ Photo declined — resubmission requested.'); fetchAll()
   }
   const deleteDoc = async (docId, name = '') => {
-    await supabase.from('teacher_documents').delete().eq('id', docId)
+    const { data, error } = await supabase.from('teacher_documents').delete().eq('id', docId).select('id')
+    if (error) throw error
+    if (!data || data.length === 0) throw new Error('Document was not deleted - the database blocked it. A delete (RLS) policy is needed on teacher_documents.')
     await log('Document deleted', 'document', docId, name)
     showMsg('✅ Document removed.'); fetchAll()
   }
   const deleteCert = async (certId, name = '') => {
-    await supabase.from('certificates').delete().eq('id', certId)
+    const { data, error } = await supabase.from('certificates').delete().eq('id', certId).select('id')
+    if (error) throw error
+    if (!data || data.length === 0) throw new Error('Certificate was not deleted - the database blocked it. A delete (RLS) policy is needed on certificates.')
     await log('Certificate deleted', 'certificate', certId, name)
     showMsg('✅ Certificate removed.'); fetchAll()
   }
@@ -3295,14 +3299,14 @@ function RegistrationView({ teacherId, teachers, documents, certificates, onRevi
         <RegCard title={`Documents (${docs.length})`}>
           {docs.length === 0 ? <div style={{ fontSize: '13px', color: '#94A3B8' }}>No documents uploaded.</div> : docs.map(d => (
             <RegItemRow key={d.id} title={d.document_type} subtitle={[d.document_number ? 'No. ' + d.document_number : null, d.expiry_date ? 'Expires ' + d.expiry_date : null].filter(Boolean).join(' · ') || null} status={d.status} fileUrl={d.file_url} isCert={false}
-              onApprove={() => onReviewDoc(d.id, 'approved', t.id)} onDecline={() => onReviewDoc(d.id, 'rejected', t.id)} />
+              onApprove={() => onReviewDoc(d.id, 'approved', t.id)} onDecline={() => onReviewDoc(d.id, 'declined', t.id)} />
           ))}
         </RegCard>
 
         <RegCard title={`Certificates (${certs.length})`}>
           {certs.length === 0 ? <div style={{ fontSize: '13px', color: '#94A3B8' }}>No certificates uploaded.</div> : certs.map(c => (
             <RegItemRow key={c.id} title={c.certificate_name} subtitle={c.certificate_type} status={c.status} fileUrl={c.file_url} isCert={true}
-              onApprove={() => onReviewCert(c.id, 'approved', t.id)} onDecline={() => onReviewCert(c.id, 'rejected', t.id)} />
+              onApprove={() => onReviewCert(c.id, 'approved', t.id)} onDecline={() => onReviewCert(c.id, 'declined', t.id)} />
           ))}
         </RegCard>
 
@@ -3444,8 +3448,8 @@ function DocumentsTable({ teacher, docs, certs, profileRow, reload, onReviewDoc,
   }
   const doDecline = async (r) => {
     if (r.kind === 'photo') await onDeclinePhoto(teacher.id, name)
-    else if (r.kind === 'doc') await onReviewDoc(r.id, 'rejected', teacher.id)
-    else await onReviewCert(r.id, 'rejected', teacher.id)
+    else if (r.kind === 'doc') await onReviewDoc(r.id, 'declined', teacher.id)
+    else await onReviewCert(r.id, 'declined', teacher.id)
   }
   const doDelete = async (r) => {
     if (r.kind === 'photo') await onDeletePhoto(teacher.id, name)
@@ -3467,8 +3471,8 @@ function DocumentsTable({ teacher, docs, certs, profileRow, reload, onReviewDoc,
   const bulkDecline = () => run(async () => {
     if (!window.confirm('Decline ALL documents and email the teacher a resubmission link?')) return
     const d = idsOf('doc'), c = idsOf('cert')
-    if (d.length) { const { error } = await supabase.from('teacher_documents').update({ status: 'rejected' }).in('id', d); if (error) throw error }
-    if (c.length) { const { error } = await supabase.from('certificates').update({ status: 'rejected' }).in('id', c); if (error) throw error }
+    if (d.length) { const { error } = await supabase.from('teacher_documents').update({ status: 'declined' }).in('id', d); if (error) throw error }
+    if (c.length) { const { error } = await supabase.from('certificates').update({ status: 'declined' }).in('id', c); if (error) throw error }
     if (hasPhoto()) await onDeclinePhoto(teacher.id, name)
     else if (d.length || c.length) {
       await supabase.from('teachers').update({ application_stage: 'resubmission_needed' }).eq('id', teacher.id)
@@ -3479,8 +3483,8 @@ function DocumentsTable({ teacher, docs, certs, profileRow, reload, onReviewDoc,
   const bulkDelete = () => run(async () => {
     if (!window.confirm('Delete ALL documents? They will show as never submitted. No email is sent.')) return
     const d = idsOf('doc'), c = idsOf('cert')
-    if (d.length) { const { error } = await supabase.from('teacher_documents').delete().in('id', d); if (error) throw error }
-    if (c.length) { const { error } = await supabase.from('certificates').delete().in('id', c); if (error) throw error }
+    if (d.length) { const { data: dd, error } = await supabase.from('teacher_documents').delete().in('id', d).select('id'); if (error) throw error; if (!dd || dd.length === 0) throw new Error('Documents were not deleted - the database blocked it. A delete (RLS) policy is needed on teacher_documents.') }
+    if (c.length) { const { data: cc, error } = await supabase.from('certificates').delete().in('id', c).select('id'); if (error) throw error; if (!cc || cc.length === 0) throw new Error('Certificates were not deleted - the database blocked it. A delete (RLS) policy is needed on certificates.') }
     if (hasPhoto()) await onDeletePhoto(teacher.id, name)
   })
 
