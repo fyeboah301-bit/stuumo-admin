@@ -1729,23 +1729,31 @@ function UserRoleTab({ users, allBookings, onSuspend, onDelete, onUpdateProfile,
         <span style={{ fontSize: '13px', color: '#64748B' }}>{roleIcon} {filtered.length} {roleLabel.toLowerCase()}{filtered.length !== 1 ? 's' : ''}</span>
         <button onClick={() => exportCSV(filtered.map(u => ({ name: u.full_name, email: u.email, city: u.city, country: u.country, status: u.status, joined: u.created_at })), exportName)} style={btnExport}>⬇ CSV</button>
       </div>
-      {filtered.length === 0 ? <Empty text={`No ${roleLabel.toLowerCase()}s found.`} /> : filtered.map(u => (
-        <div key={u.id} style={{ background: '#fff', borderRadius: '12px', padding: '1rem 1.5rem', border: '1px solid #E2E8F0', display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
-          <AdminAvatar name={u.full_name} url={u.avatar_url} />
-          <div style={{ flex: 1, minWidth: '180px' }}>
-            <div style={{ fontSize: '15px', fontWeight: '600', color: '#111', marginBottom: '2px' }}>{u.full_name}</div>
-            <div style={{ fontSize: '13px', color: '#64748B' }}>{u.email} · 📍 {u.city}, {u.country}</div>
-            <div style={{ fontSize: '12px', color: '#94A3B8', marginTop: '2px' }}>Joined {new Date(u.created_at).toLocaleDateString()}</div>
-          </div>
-          {u.status === 'suspended' && <StatusBadge status="suspended" />}
-          <button onClick={() => setSelected(u)} style={{ padding: '7px 16px', background: '#F5F3FF', color: '#6D28D9', border: '1px solid #DDD6FE', borderRadius: '8px', fontSize: '13px', cursor: 'pointer', fontWeight: '700' }}>View →</button>
-          {u.status === 'suspended'
-            ? <button onClick={() => onSuspend(u.id, false)} style={btnGreen}>Unblock</button>
-            : <button onClick={() => setPendingAction({ title: `Suspend ${roleLabel}`, description: `This will prevent ${u.full_name} from accessing Stuumo.`, confirmLabel: '⏸ Suspend', style: btnYellow, onConfirm: (reason) => onSuspend(u.id, true, reason) })} style={btnYellow}>⏸ Suspend</button>
-          }
-          <button onClick={() => setPendingAction({ title: `Delete ${roleLabel}`, description: 'Permanent — cannot be undone.', confirmLabel: '🗑 Delete', style: btnRed, onConfirm: (reason) => onDelete(u.id, reason) })} style={btnGhost}>Delete</button>
+      {filtered.length === 0 ? <Empty text={`No ${roleLabel.toLowerCase()}s found.`} /> : (
+        <div style={tableWrap}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '820px' }}>
+            <thead><tr><th style={tTh}>{roleLabel}</th><th style={tTh}>Email</th><th style={tTh}>Location</th><th style={tTh}>Joined</th><th style={tTh}>Status</th><th style={{ ...tTh, textAlign: 'right' }}>Actions</th></tr></thead>
+            <tbody>
+              {filtered.map(u => (
+                <tr key={u.id}>
+                  <td style={tTd}><div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}><AdminAvatar name={u.full_name} url={u.avatar_url} size={34} /><span style={{ fontWeight: '600' }}>{u.full_name}</span></div></td>
+                  <td style={tTd}>{u.email || '-'}</td>
+                  <td style={tTd}>{[u.city, u.country].filter(Boolean).join(', ') || '-'}</td>
+                  <td style={tTd}>{u.created_at ? new Date(u.created_at).toLocaleDateString() : '-'}</td>
+                  <td style={tTd}><StatusBadge status={u.status === 'suspended' ? 'suspended' : 'active'} /></td>
+                  <td style={{ ...tTd, textAlign: 'right', whiteSpace: 'nowrap' }}>
+                    <button onClick={() => setSelected(u)} style={tBtn}>View</button>
+                    {u.status === 'suspended'
+                      ? <button onClick={() => onSuspend(u.id, false)} style={{ ...btnGreen, padding: '6px 12px', marginRight: '4px' }}>Unblock</button>
+                      : <button onClick={() => setPendingAction({ title: `Suspend ${roleLabel}`, description: `This will prevent ${u.full_name} from accessing Stuumo.`, confirmLabel: '⏸ Suspend', style: btnYellow, onConfirm: (reason) => onSuspend(u.id, true, reason) })} style={{ ...btnYellow, padding: '6px 12px', marginRight: '4px' }}>Suspend</button>}
+                    <button onClick={() => setPendingAction({ title: `Delete ${roleLabel}`, description: 'Permanent — cannot be undone.', confirmLabel: '🗑 Delete', style: btnRed, onConfirm: (reason) => onDelete(u.id, reason) })} style={{ ...btnGhost, padding: '6px 12px' }}>Delete</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-      ))}
+      )}
     </div>
   )
 }
@@ -1863,20 +1871,26 @@ function ReviewsTab({ reviews, onToggle }) {
         { key: 'dateTo', label: 'To', type: 'date', value: f.dateTo },
       ]} onChange={(key, val) => setF(prev => ({ ...prev, [key]: val }))} onClear={() => setF({ rating: 'all', dateFrom: '', dateTo: '', search: '', showDeleted: 'all' })} />
       <div style={{ fontSize: '13px', color: '#64748B' }}>{filtered.length} review{filtered.length !== 1 ? 's' : ''}</div>
-      {filtered.length === 0 ? <Empty text="No reviews match filters." /> : filtered.map(r => (
-        <div key={r.id} style={{ background: r.deleted_at ? '#FFF5F5' : '#fff', borderRadius: '12px', padding: '1.25rem 1.5rem', border: `1px solid ${r.deleted_at ? '#FECACA' : '#E2E8F0'}`, display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap', opacity: r.deleted_at ? 0.8 : 1 }}>
-          <div style={{ flex: 1, minWidth: '200px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-              <span style={{ fontSize: '15px', fontWeight: '600', color: '#111' }}>{r.reviewer?.full_name}</span>
-              <span style={{ color: '#F59E0B' }}>{'⭐'.repeat(r.rating)}</span>
-              {r.deleted_at && <span style={{ fontSize: '11px', background: '#FEE2E2', color: '#991B1B', padding: '2px 8px', borderRadius: '20px', fontWeight: '600' }}>Hidden</span>}
-            </div>
-            <div style={{ fontSize: '13px', color: '#64748B', marginBottom: '4px' }}>→ {r.teacher?.profiles?.full_name} · {new Date(r.created_at).toLocaleDateString()}</div>
-            {r.comment && <div style={{ fontSize: '14px', color: '#374151' }}>{r.comment}</div>}
-          </div>
-          {r.deleted_at ? <button onClick={() => onToggle(r.id, false)} style={btnGreen}>Restore</button> : <button onClick={() => onToggle(r.id, true)} style={btnRed}>Hide</button>}
+      {filtered.length === 0 ? <Empty text="No reviews match filters." /> : (
+        <div style={tableWrap}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '860px' }}>
+            <thead><tr><th style={tTh}>Reviewer</th><th style={tTh}>Rating</th><th style={tTh}>Teacher</th><th style={tTh}>Date</th><th style={tTh}>Comment</th><th style={tTh}>Visibility</th><th style={{ ...tTh, textAlign: 'right' }}>Action</th></tr></thead>
+            <tbody>
+              {filtered.map(r => (
+                <tr key={r.id} style={{ background: r.deleted_at ? '#FFF5F5' : 'transparent' }}>
+                  <td style={{ ...tTd, fontWeight: '600' }}>{r.reviewer?.full_name || '-'}</td>
+                  <td style={{ ...tTd, color: '#F59E0B', whiteSpace: 'nowrap' }}>{'⭐'.repeat(r.rating)}</td>
+                  <td style={tTd}>{r.teacher?.profiles?.full_name || '-'}</td>
+                  <td style={tTd}>{new Date(r.created_at).toLocaleDateString()}</td>
+                  <td style={{ ...tTd, maxWidth: '280px', whiteSpace: 'normal' }}>{r.comment || '-'}</td>
+                  <td style={tTd}><StatusBadge status={r.deleted_at ? 'hidden' : 'active'} /></td>
+                  <td style={{ ...tTd, textAlign: 'right' }}>{r.deleted_at ? <button onClick={() => onToggle(r.id, false)} style={{ ...btnGreen, padding: '6px 12px' }}>Restore</button> : <button onClick={() => onToggle(r.id, true)} style={{ ...btnRed, padding: '6px 12px' }}>Hide</button>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-      ))}
+      )}
     </div>
   )
 }
@@ -2827,6 +2841,10 @@ const btnGreen  = { padding: '6px 12px', background: '#DCFCE7', color: '#166534'
 const btnRed    = { padding: '6px 12px', background: '#FEE2E2', color: '#991B1B', border: '1px solid #FECACA', borderRadius: '6px', fontSize: '13px', cursor: 'pointer', fontWeight: '700', fontFamily: 'inherit' }
 const btnYellow = { padding: '6px 12px', background: '#FEF9C3', color: '#854D0E', border: '1px solid #FDE68A', borderRadius: '6px', fontSize: '13px', cursor: 'pointer', fontWeight: '700', fontFamily: 'inherit' }
 const btnGhost  = { padding: '6px 12px', background: '#F8FAFC', color: '#64748B', border: '1px solid #E2E8F0', borderRadius: '6px', fontSize: '13px', cursor: 'pointer', fontWeight: '600', fontFamily: 'inherit' }
+const tableWrap = { background: '#fff', borderRadius: '12px', border: '1px solid #E2E8F0', overflowX: 'auto', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }
+const tTh = { textAlign: 'left', fontSize: '11px', fontWeight: '700', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.4px', padding: '10px 12px', borderBottom: '2px solid #E2E8F0', whiteSpace: 'nowrap' }
+const tTd = { fontSize: '13px', color: '#111', padding: '10px 12px', borderBottom: '1px solid #F1F5F9', verticalAlign: 'middle' }
+const tBtn = { padding: '6px 12px', borderRadius: '6px', fontSize: '12px', cursor: 'pointer', fontWeight: '700', fontFamily: 'inherit', border: '1px solid #DDD6FE', background: '#F5F3FF', color: '#6D28D9', marginRight: '4px' }
 const btnExport = { padding: '6px 14px', background: '#F5F3FF', color: '#6D28D9', border: '1px solid #DDD6FE', borderRadius: '6px', fontSize: '13px', cursor: 'pointer', fontWeight: '700', fontFamily: 'inherit' }
 const searchInp = { width: '100%', padding: '10px 14px', background: '#fff', border: '1px solid #CBD5E1', borderRadius: '8px', fontSize: '14px', color: '#111', fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box' }
 const formLbl   = { fontSize: '12px', color: '#64748B', display: 'block', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.5px', fontWeight: '700' }
