@@ -3541,25 +3541,45 @@ function DocumentEditView({ param, embedded }) {
   const [msg, setMsg] = useState('')
   const [form, setForm] = useState({})
   const [replacing, setReplacing] = useState(false)
+  const [bioForm, setBioForm] = useState(null)
+  const [bioEmail, setBioEmail] = useState('')
+  const [bioSaving, setBioSaving] = useState(false)
+  const [bioMsg, setBioMsg] = useState('')
+  const [tid, setTid] = useState(null)
 
   useEffect(() => {
     let active = true
     const go = async () => {
       try {
+        let teacherId = null
         if (kind === 'doc') {
           const { data } = await supabase.from('teacher_documents').select('*').eq('id', idRaw).single()
           if (!active) return
-          setRec(data); setForm({ document_type: data?.document_type || '', document_number: data?.document_number || '', expiry_date: data?.expiry_date || '' })
+          setRec(data); teacherId = data?.teacher_id
+          setForm({ document_type: data?.document_type || '', document_number: data?.document_number || '', expiry_date: data?.expiry_date || '' })
           if (data?.file_url) { try { setFileSrc(await resolvePrivateDoc(data.file_url)) } catch (e) {} }
         } else if (kind === 'cert') {
           const { data } = await supabase.from('certificates').select('*').eq('id', idRaw).single()
           if (!active) return
-          setRec(data); setForm({ certificate_name: data?.certificate_name || '', certificate_type: data?.certificate_type || 'teaching', education_level: data?.education_level || '' })
+          setRec(data); teacherId = data?.teacher_id
+          setForm({ certificate_name: data?.certificate_name || '', certificate_type: data?.certificate_type || 'teaching', education_level: data?.education_level || '' })
           setFileSrc(data?.file_url || null)
         } else if (kind === 'photo') {
           const { data } = await supabase.from('profiles').select('avatar_url, pending_avatar_url, full_name').eq('id', idRaw).single()
           if (!active) return
-          setRec(data); setFileSrc(data?.pending_avatar_url || data?.avatar_url || null)
+          setRec(data); teacherId = idRaw
+          setFileSrc(data?.pending_avatar_url || data?.avatar_url || null)
+        }
+        if (teacherId) {
+          setTid(teacherId)
+          const [{ data: prof }, { data: tch }, { data: pc }] = await Promise.all([
+            supabase.from('profiles').select('full_name, phone, city, country, date_of_birth').eq('id', teacherId).single(),
+            supabase.from('teachers').select('bio').eq('id', teacherId).single(),
+            supabase.from('profile_contacts').select('email').eq('id', teacherId).single(),
+          ])
+          if (!active) return
+          setBioForm({ full_name: prof?.full_name || '', phone: prof?.phone || '', city: prof?.city || '', country: prof?.country || '', date_of_birth: prof?.date_of_birth || '', bio: tch?.bio || '' })
+          setBioEmail(pc?.email || '')
         }
       } finally { if (active) setLoading(false) }
     }
@@ -3574,6 +3594,16 @@ function DocumentEditView({ param, embedded }) {
       else if (kind === 'cert') await supabase.from('certificates').update({ certificate_name: form.certificate_name, certificate_type: form.certificate_type, education_level: form.education_level || null }).eq('id', idRaw)
       setMsg('✅ Saved. Your change is now on the application review page - you can close this tab.')
     } catch (e) { setMsg('Error: ' + (e?.message || e)) } finally { setSaving(false) }
+  }
+
+  const saveBio = async () => {
+    if (!tid || !bioForm) return
+    setBioSaving(true); setBioMsg('')
+    try {
+      await supabase.from('profiles').update({ full_name: bioForm.full_name, phone: bioForm.phone || null, city: bioForm.city || null, country: bioForm.country || null, date_of_birth: bioForm.date_of_birth || null }).eq('id', tid)
+      await supabase.from('teachers').update({ bio: bioForm.bio || null }).eq('id', tid)
+      setBioMsg('✅ Bio data saved.')
+    } catch (e) { setBioMsg('Error: ' + (e?.message || e)) } finally { setBioSaving(false) }
   }
 
   const replaceDoc = async (file) => {
@@ -3613,14 +3643,33 @@ function DocumentEditView({ param, embedded }) {
 
   const body = (
       <div style={{ maxWidth: '1100px', margin: '0 auto', padding: '1.5rem' }}>
-        <h2 style={{ fontSize: '18px', margin: '0 0 1rem' }}>{title}{rec?.full_name ? ' - ' + rec.full_name : ''}</h2>
+        <h2 style={{ fontSize: '18px', margin: '0 0 1rem' }}>{title}{bioForm?.full_name ? ' - ' + bioForm.full_name : ''}</h2>
         {loading ? <div style={{ color: '#64748B' }}>Loading...</div> : !rec ? <div style={{ color: '#991B1B' }}>Could not load this document.</div> : (
           <div style={{ display: 'grid', gridTemplateColumns: 'minmax(260px, 1fr) minmax(300px, 1.3fr)', gap: '1.25rem', alignItems: 'start' }}>
             <div style={{ background: '#fff', border: '1px solid #E2E8F0', borderRadius: '14px', padding: '1.25rem' }}>
-              <h3 style={{ fontSize: '12px', fontWeight: '800', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.5px', margin: '0 0 12px' }}>Details</h3>
+              <h3 style={{ fontSize: '12px', fontWeight: '800', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.5px', margin: '0 0 12px' }}>Applicant bio data</h3>
+              {bioForm ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '6px' }}>
+                  <div><label style={fLbl}>Full name</label><input style={formInp} value={bioForm.full_name} onChange={e => setBioForm(f => ({ ...f, full_name: e.target.value }))} /></div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                    <div><label style={fLbl}>Phone</label><input style={formInp} value={bioForm.phone} onChange={e => setBioForm(f => ({ ...f, phone: e.target.value }))} /></div>
+                    <div><label style={fLbl}>Date of birth</label><input type="date" style={formInp} value={bioForm.date_of_birth || ''} onChange={e => setBioForm(f => ({ ...f, date_of_birth: e.target.value }))} /></div>
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                    <div><label style={fLbl}>City</label><input style={formInp} value={bioForm.city} onChange={e => setBioForm(f => ({ ...f, city: e.target.value }))} /></div>
+                    <div><label style={fLbl}>Country</label><input style={formInp} value={bioForm.country} onChange={e => setBioForm(f => ({ ...f, country: e.target.value }))} /></div>
+                  </div>
+                  <div><label style={fLbl}>Email (read-only)</label><input style={{ ...formInp, background: '#F1F5F9', color: '#64748B' }} value={bioEmail} readOnly /></div>
+                  <div><label style={fLbl}>Bio</label><textarea style={{ ...formInp, height: '90px', resize: 'vertical' }} value={bioForm.bio} onChange={e => setBioForm(f => ({ ...f, bio: e.target.value }))} /></div>
+                  <button onClick={saveBio} disabled={bioSaving} style={{ ...btnGreen, padding: '9px', borderRadius: '8px' }}>{bioSaving ? 'Saving...' : 'Save bio data'}</button>
+                  {bioMsg && <div style={{ fontSize: '13px', fontWeight: '600', color: bioMsg.startsWith('Error') ? '#991B1B' : '#166534' }}>{bioMsg}</div>}
+                </div>
+              ) : <div style={{ fontSize: '13px', color: '#64748B' }}>Loading bio data...</div>}
+
+              <h3 style={{ fontSize: '12px', fontWeight: '800', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.5px', margin: '18px 0 12px', paddingTop: '14px', borderTop: '1px solid #E2E8F0' }}>Document details</h3>
               {kind === 'doc' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                  <div><label style={fLbl}>ID type</label>
+                  <div><label style={fLbl}>Document sub type (ID type)</label>
                     <select style={formInp} value={form.document_type} onChange={e => setForm(f => ({ ...f, document_type: e.target.value }))}>
                       {['Ghana Card','Passport','National ID','Police Clearance','Background Check',"Driver's License",'Voter ID','Other'].map(t => <option key={t} value={t}>{t}</option>)}
                     </select></div>
@@ -3630,7 +3679,7 @@ function DocumentEditView({ param, embedded }) {
               )}
               {kind === 'cert' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                  <div><label style={fLbl}>Certificate name (exact, as written by applicant)</label><input style={formInp} value={form.certificate_name} onChange={e => setForm(f => ({ ...f, certificate_name: e.target.value }))} placeholder="e.g. BSc. Accounting" /></div>
+                  <div><label style={fLbl}>Document sub type (certificate name)</label><input style={formInp} value={form.certificate_name} onChange={e => setForm(f => ({ ...f, certificate_name: e.target.value }))} placeholder="e.g. BSc. Accounting" /></div>
                   <div><label style={fLbl}>Type</label>
                     <select style={formInp} value={form.certificate_type} onChange={e => setForm(f => ({ ...f, certificate_type: e.target.value }))}>
                       <option value="teaching">Teaching certificate / licence</option>
@@ -3639,7 +3688,7 @@ function DocumentEditView({ param, embedded }) {
                   <div><label style={fLbl}>Education level (optional)</label><input style={formInp} value={form.education_level} onChange={e => setForm(f => ({ ...f, education_level: e.target.value }))} /></div>
                 </div>
               )}
-              {kind === 'photo' && <div style={{ fontSize: '13px', color: '#64748B' }}>Profile pictures have no editable fields. Use Approve, Decline or Delete on the application review page.</div>}
+              {kind === 'photo' && (<div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}><div><label style={fLbl}>Document sub type</label><input style={{ ...formInp, background: '#F1F5F9', color: '#64748B' }} value="Passport Size Photo" readOnly /></div><div style={{ fontSize: '12px', color: '#64748B' }}>The photo has no other editable fields. Use Approve, Decline, Delete, or Replace below.</div></div>)}
               {kind !== 'photo' && (
                 <button onClick={save} disabled={saving} style={{ ...btnGreen, padding: '10px', width: '100%', marginTop: '16px', borderRadius: '8px' }}>{saving ? 'Saving...' : 'Save changes'}</button>
               )}
