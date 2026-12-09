@@ -1094,6 +1094,9 @@ export default function Dashboard() {
   const docParam = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('doc') : null
   if (docParam) return (<DocumentEditView param={docParam} />)
 
+  const appId = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('app') : null
+  if (appId) return (<ApplicationReviewPage teacherId={appId} teachers={teachers} onApprove={approveApplication} onReject={rejectApplication} onReviewDoc={reviewDoc} onReviewCert={reviewCert} onApprovePhoto={approvePhoto} onDeclinePhoto={declinePhotoReg} onDeleteDoc={deleteDoc} onDeleteCert={deleteCert} onDeletePhoto={deletePhoto} />)
+
   return (
     <div style={{ minHeight: '100vh', background: '#F8FAFC', fontFamily: 'Tahoma, Geneva, sans-serif', color: '#111', display: 'flex', flexDirection: 'column' }}>
       <style>{`
@@ -1215,7 +1218,6 @@ function OverviewTab({ stats, bookings, teachers, pendingApplications, pendingPa
 
 function ApplicationsTab({ teachers, allUsers, onApprove, onReject, onReviewDoc, onReviewCert, onApprovePhoto, onDeclinePhoto, onDeleteDoc, onDeleteCert, onDeletePhoto }) {
   const [filter, setFilter] = useState('pending')
-  const [selectedTeacher, setSelectedTeacher] = useState(null)
   const [search, setSearch] = useState('')
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
@@ -1238,17 +1240,10 @@ function ApplicationsTab({ teachers, allUsers, onApprove, onReject, onReviewDoc,
     return true
   })
 
-  // Full-page view of a single application
-  if (selectedTeacher) {
-    return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-        <button onClick={() => setSelectedTeacher(null)} style={{ alignSelf: 'flex-start', padding: '8px 16px', background: '#fff', color: '#334155', border: '1px solid #E2E8F0', borderRadius: '8px', fontSize: '13px', cursor: 'pointer', fontFamily: 'inherit', fontWeight: '700' }}>← Back to applications</button>
-        <div style={{ background: '#fff', borderRadius: '12px', padding: '1.5rem', border: '1px solid #E2E8F0' }}>
-          <ApplicationDetail teacher={selectedTeacher} onApprove={(...args) => { onApprove(...args); setSelectedTeacher(null) }} onReject={(...args) => { onReject(...args); setSelectedTeacher(null) }} onReviewDoc={onReviewDoc} onReviewCert={onReviewCert} onApprovePhoto={onApprovePhoto} onDeclinePhoto={onDeclinePhoto} onDeleteDoc={onDeleteDoc} onDeleteCert={onDeleteCert} onDeletePhoto={onDeletePhoto} />
-        </div>
-      </div>
-    )
-  }
+  const openApp = (id) => window.open('/dashboard?app=' + id, '_blank', 'noopener')
+
+  const ath = { textAlign: 'left', fontSize: '11px', fontWeight: '700', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.4px', padding: '10px 12px', borderBottom: '2px solid #E2E8F0', whiteSpace: 'nowrap' }
+  const atd = { fontSize: '13px', color: '#111', padding: '10px 12px', borderBottom: '1px solid #F1F5F9', verticalAlign: 'middle' }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
@@ -1272,27 +1267,33 @@ function ApplicationsTab({ teachers, allUsers, onApprove, onReject, onReviewDoc,
 
       <div style={{ fontSize: '13px', color: '#64748B' }}>{filtered.length} application{filtered.length !== 1 ? 's' : ''}</div>
 
-      {filtered.length === 0 ? <Empty text={filter === 'pending' ? '🎉 No pending applications.' : 'No applications found.'} /> : filtered.map(teacher => (
-        <div key={teacher.id} style={{ background: '#fff', borderRadius: '12px', padding: '1.25rem 1.5rem', border: `1px solid ${teacher.application_status === 'pending' ? '#C4B5FD' : '#E2E8F0'}`, boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '1rem', flexWrap: 'wrap' }}>
-            <AdminAvatar name={teacher.profiles?.full_name} url={teacher.profiles?.avatar_url} size={48} />
-            <div style={{ flex: 1, minWidth: '200px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '4px', flexWrap: 'wrap' }}>
-                <span style={{ fontSize: '16px', fontWeight: '700', color: '#111' }}>{teacher.profiles?.full_name}</span>
-                <StatusBadge status={teacher.application_status} />
-              </div>
-              <div style={{ fontSize: '13px', color: '#64748B', marginBottom: '6px' }}>📍 {teacher.profiles?.city}, {teacher.profiles?.country}</div>
-              <div style={{ display: 'flex', gap: '16px', fontSize: '13px', color: '#64748B', flexWrap: 'wrap' }}>
-                {teacher.years_experience && <span>🏆 {teacher.years_experience} yrs</span>}
-                {teacher.hourly_rate > 0 && <span>💰 GH₵ {teacher.hourly_rate}/hr</span>}
-                {teacher.subjects?.length > 0 && <span>📚 {teacher.subjects.slice(0,3).join(', ')}</span>}
-                {teacher.application_submitted_at && <span>📅 {new Date(teacher.application_submitted_at).toLocaleDateString()}</span>}
-              </div>
-            </div>
-            <button onClick={() => setSelectedTeacher(teacher)} style={{ padding: '8px 18px', background: '#F5F3FF', color: '#6D28D9', border: '1px solid #DDD6FE', borderRadius: '8px', fontSize: '13px', cursor: 'pointer', fontWeight: '700', flexShrink: 0 }}>Open & review →</button>
-          </div>
+      {filtered.length === 0 ? <Empty text={filter === 'pending' ? '🎉 No pending applications.' : 'No applications found.'} /> : (
+        <div style={{ background: '#fff', borderRadius: '12px', border: '1px solid #E2E8F0', overflowX: 'auto', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '760px' }}>
+            <thead><tr>
+              <th style={ath}>Applicant</th><th style={ath}>Location</th><th style={ath}>Experience</th><th style={ath}>Rate</th><th style={ath}>Submitted</th><th style={ath}>Status</th><th style={{ ...ath, textAlign: 'right' }}>Review</th>
+            </tr></thead>
+            <tbody>
+              {filtered.map(teacher => (
+                <tr key={teacher.id} style={{ cursor: 'pointer' }} onClick={() => openApp(teacher.id)}>
+                  <td style={atd}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                      <AdminAvatar name={teacher.profiles?.full_name} url={teacher.profiles?.avatar_url} size={36} />
+                      <div><div style={{ fontWeight: '700', color: '#111' }}>{teacher.profiles?.full_name}</div>{teacher.profiles?.email && <div style={{ fontSize: '12px', color: '#64748B' }}>{teacher.profiles.email}</div>}</div>
+                    </div>
+                  </td>
+                  <td style={atd}>{[teacher.profiles?.city, teacher.profiles?.country].filter(Boolean).join(', ') || '-'}</td>
+                  <td style={atd}>{teacher.years_experience ? teacher.years_experience + ' yrs' : '-'}</td>
+                  <td style={atd}>{teacher.hourly_rate > 0 ? 'GH₵ ' + teacher.hourly_rate : '-'}</td>
+                  <td style={atd}>{teacher.application_submitted_at ? new Date(teacher.application_submitted_at).toLocaleDateString() : '-'}</td>
+                  <td style={atd}><StatusBadge status={teacher.application_status} /></td>
+                  <td style={{ ...atd, textAlign: 'right' }}><button onClick={(e) => { e.stopPropagation(); openApp(teacher.id) }} style={{ padding: '7px 14px', background: '#F5F3FF', color: '#6D28D9', border: '1px solid #DDD6FE', borderRadius: '8px', fontSize: '13px', cursor: 'pointer', fontWeight: '700' }}>Open ↗</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-      ))}
+      )}
     </div>
   )
 }
@@ -3615,6 +3616,34 @@ function DocumentEditView({ param }) {
                 </label>
               </div>
             </div>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+
+function ApplicationReviewPage({ teacherId, teachers, onApprove, onReject, onReviewDoc, onReviewCert, onApprovePhoto, onDeclinePhoto, onDeleteDoc, onDeleteCert, onDeletePhoto }) {
+  const teacher = teachers.find(t => t.id === teacherId)
+  const back = () => { window.location.href = '/dashboard' }
+  return (
+    <div style={{ minHeight: '100vh', background: '#F8FAFC', fontFamily: 'Tahoma, Geneva, sans-serif', color: '#111' }}>
+      <nav style={{ background: '#6D28D9', padding: '0.875rem 1.5rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div style={{ fontFamily: "'Roboto Serif', Georgia, serif", fontSize: '20px', fontWeight: '700', color: '#fff' }}>Stuumo</div>
+          <span style={{ fontSize: '11px', background: '#fff', color: '#6D28D9', padding: '2px 10px', borderRadius: '20px', fontWeight: '700' }}>APPLICATION</span>
+        </div>
+        <button onClick={back} style={{ padding: '7px 16px', background: 'transparent', border: '1px solid rgba(255,255,255,0.35)', color: '#fff', borderRadius: '6px', fontSize: '13px', cursor: 'pointer' }}>Close</button>
+      </nav>
+      <div style={{ maxWidth: '900px', margin: '0 auto', padding: '1.5rem' }}>
+        {!teacher ? <div style={{ color: '#64748B', padding: '2rem', textAlign: 'center' }}>Loading application...</div> : (
+          <div style={{ background: '#fff', borderRadius: '14px', border: '1px solid #E2E8F0', padding: '1.5rem' }}>
+            <ApplicationDetail teacher={teacher}
+              onApprove={(...a) => { onApprove(...a); back() }}
+              onReject={(...a) => { onReject(...a); back() }}
+              onReviewDoc={onReviewDoc} onReviewCert={onReviewCert} onApprovePhoto={onApprovePhoto} onDeclinePhoto={onDeclinePhoto}
+              onDeleteDoc={onDeleteDoc} onDeleteCert={onDeleteCert} onDeletePhoto={onDeletePhoto} />
           </div>
         )}
       </div>
