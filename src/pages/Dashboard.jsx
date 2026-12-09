@@ -1672,24 +1672,31 @@ function TeachersTab({ teachers, allReviews, allBookings, onVerify, onSuspend, o
         <div style={{ fontSize: '13px', color: '#64748B' }}>{filtered.length} teacher{filtered.length !== 1 ? 's' : ''}</div>
         <button onClick={() => exportCSV(filtered.map(t => ({ name: t.profiles?.full_name, city: t.profiles?.city, country: t.profiles?.country, subjects: t.subjects?.join(', '), verified: t.is_verified, status: t.profiles?.status, rating: t.avgRating, reviews: t.reviewCount, bookings: t.bookingCount, quality_score: t.qualityScore })), 'teachers.csv')} style={btnExport}>⬇ CSV</button>
       </div>
-      {filtered.length === 0 ? <Empty text="No teachers match filters." /> : filtered.map(teacher => (
-        <div key={teacher.id} style={{ background: '#fff', borderRadius: '12px', padding: '1rem 1.5rem', border: '1px solid #E2E8F0', display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
-          <AdminAvatar name={teacher.profiles?.full_name} url={teacher.profiles?.avatar_url} />
-          <div style={{ flex: 1, minWidth: '180px' }}>
-            <div style={{ fontSize: '15px', fontWeight: '600', marginBottom: '4px', color: '#111' }}>{teacher.profiles?.full_name}</div>
-            <div style={{ fontSize: '13px', color: '#64748B' }}>📍 {teacher.profiles?.city}, {teacher.profiles?.country} · ⭐ {teacher.avgRating} ({teacher.reviewCount})</div>
-          </div>
-          {teacher.profiles?.status === 'suspended' && <StatusBadge status="suspended" />}
-          <StatusBadge status={teacher.is_verified ? 'verified' : 'unverified'} />
-          <button onClick={() => window.open('/dashboard?teacher=' + teacher.id, '_blank', 'noopener')} style={{ padding: '7px 16px', background: '#F5F3FF', color: '#6D28D9', border: '1px solid #DDD6FE', borderRadius: '8px', fontSize: '13px', cursor: 'pointer', fontWeight: '700' }}>View ↗</button>
-          {teacher.is_verified ? <button onClick={() => onVerify(teacher.id, false)} style={btnRed}>Unverify</button> : <button onClick={() => onVerify(teacher.id, true)} style={btnGreen}>Verify</button>}
-          {teacher.profiles?.status === 'suspended'
-            ? <button onClick={() => onSuspend(teacher.id, false)} style={btnGreen}>Unblock</button>
-            : <button onClick={() => setPendingAction({ title: 'Suspend Teacher', description: `Suspend ${teacher.profiles?.full_name}? Their profile will be hidden.`, confirmLabel: '⏸ Suspend', style: btnYellow, onConfirm: (reason) => onSuspend(teacher.id, true, reason) })} style={btnYellow}>⏸ Suspend</button>
-          }
-          <button onClick={() => setPendingAction({ title: 'Delete Teacher', description: `Permanently delete ${teacher.profiles?.full_name}? Cannot be undone.`, confirmLabel: '🗑 Delete', style: btnRed, onConfirm: (reason) => onDelete(teacher.id, reason) })} style={btnGhost}>Delete</button>
+      {filtered.length === 0 ? <Empty text="No teachers match filters." /> : (
+        <div style={tableWrap}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '900px' }}>
+            <thead><tr><th style={tTh}>Teacher</th><th style={tTh}>Location</th><th style={tTh}>Rating</th><th style={tTh}>Status</th><th style={{ ...tTh, textAlign: 'right' }}>Actions</th></tr></thead>
+            <tbody>
+              {filtered.map(teacher => (
+                <tr key={teacher.id}>
+                  <td style={tTd}><div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}><AdminAvatar name={teacher.profiles?.full_name} url={teacher.profiles?.avatar_url} size={34} /><span style={{ fontWeight: '600' }}>{teacher.profiles?.full_name}</span></div></td>
+                  <td style={tTd}>{[teacher.profiles?.city, teacher.profiles?.country].filter(Boolean).join(', ') || '-'}</td>
+                  <td style={tTd}>⭐ {teacher.avgRating} ({teacher.reviewCount})</td>
+                  <td style={{ ...tTd, whiteSpace: 'nowrap' }}>{teacher.profiles?.status === 'suspended' && <span style={{ marginRight: '4px' }}><StatusBadge status="suspended" /></span>}<StatusBadge status={teacher.is_verified ? 'verified' : 'unverified'} /></td>
+                  <td style={{ ...tTd, textAlign: 'right', whiteSpace: 'nowrap' }}>
+                    <button onClick={() => window.open('/dashboard?teacher=' + teacher.id, '_blank', 'noopener')} style={tBtn}>View</button>
+                    {teacher.is_verified ? <button onClick={() => onVerify(teacher.id, false)} style={{ ...btnRed, padding: '6px 12px', marginRight: '4px' }}>Unverify</button> : <button onClick={() => onVerify(teacher.id, true)} style={{ ...btnGreen, padding: '6px 12px', marginRight: '4px' }}>Verify</button>}
+                    {teacher.profiles?.status === 'suspended'
+                      ? <button onClick={() => onSuspend(teacher.id, false)} style={{ ...btnGreen, padding: '6px 12px', marginRight: '4px' }}>Unblock</button>
+                      : <button onClick={() => setPendingAction({ title: 'Suspend Teacher', description: `Suspend ${teacher.profiles?.full_name}? Their profile will be hidden.`, confirmLabel: '⏸ Suspend', style: btnYellow, onConfirm: (reason) => onSuspend(teacher.id, true, reason) })} style={{ ...btnYellow, padding: '6px 12px', marginRight: '4px' }}>Suspend</button>}
+                    <button onClick={() => setPendingAction({ title: 'Delete Teacher', description: `Permanently delete ${teacher.profiles?.full_name}? Cannot be undone.`, confirmLabel: '🗑 Delete', style: btnRed, onConfirm: (reason) => onDelete(teacher.id, reason) })} style={{ ...btnGhost, padding: '6px 12px' }}>Delete</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-      ))}
+      )}
     </div>
   )
 }
