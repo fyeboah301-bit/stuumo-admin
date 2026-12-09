@@ -2053,26 +2053,33 @@ function SessionsTab({ sessions, enrollCounts, onToggle, onUpdate, onCreate, tea
         <button onClick={() => exportCSV(filtered.map(s => ({ title: s.title, teacher: s.teachers?.profiles?.full_name, subject: s.subject, date: s.session_date, time: `${s.start_time}–${s.end_time}`, price: s.price, max_spots: s.max_spots, enrolled: enrollCounts[s.id] || 0 })), 'sessions.csv')} style={btnExport}>⬇ CSV</button>
       </div>
 
-      {filtered.length === 0 ? <Empty text="No sessions found." /> : filtered.map(s => {
-        const enrolled = enrollCounts[s.id] || 0
-        const spotsLeft = s.max_spots - enrolled
-        return (
-          <div key={s.id} style={{ background: s.deleted_at ? '#FFF5F5' : '#fff', borderRadius: '12px', padding: '1rem 1.5rem', border: `1px solid ${s.deleted_at ? '#FECACA' : '#E2E8F0'}`, display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap', boxShadow: '0 1px 3px rgba(0,0,0,0.04)', opacity: s.deleted_at ? 0.85 : 1 }}>
-            <div style={{ flex: 1, minWidth: '200px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px', flexWrap: 'wrap' }}>
-                <span style={{ fontSize: '15px', fontWeight: '700', color: '#111' }}>{s.title}</span>
-                {s.deleted_at && <StatusBadge status="hidden" />}
-              </div>
-              <div style={{ fontSize: '13px', color: '#64748B', marginBottom: '2px' }}>👩‍🏫 {s.teachers?.profiles?.full_name} · 📚 {s.subject}</div>
-              <div style={{ fontSize: '12px', color: '#94A3B8' }}>📅 {s.session_date} · 🕐 {s.start_time}–{s.end_time} · 👥 {enrolled}/{s.max_spots} · {spotsLeft > 0 ? `${spotsLeft} spots left` : 'Full'}</div>
-            </div>
-            {s.price > 0 && <span style={{ fontSize: '14px', fontWeight: '700', color: '#6D28D9' }}>GH₵ {s.price}</span>}
-            <span style={{ fontSize: '12px', padding: '3px 10px', borderRadius: '20px', fontWeight: '600', background: s.session_date >= today ? '#DCFCE7' : '#F1F5F9', color: s.session_date >= today ? '#166534' : '#64748B' }}>{s.session_date >= today ? 'Upcoming' : 'Completed'}</span>
-            <button onClick={() => setSelectedSession(s)} style={{ padding: '7px 14px', background: '#F5F3FF', color: '#6D28D9', border: '1px solid #DDD6FE', borderRadius: '8px', fontSize: '13px', cursor: 'pointer', fontWeight: '700' }}>View / Edit →</button>
-            {s.deleted_at ? <button onClick={() => onToggle(s.id, false)} style={btnGreen}>Restore</button> : <button onClick={() => onToggle(s.id, true)} style={btnRed}>Hide</button>}
-          </div>
-        )
-      })}
+      {filtered.length === 0 ? <Empty text="No sessions found." /> : (
+        <div style={tableWrap}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '980px' }}>
+            <thead><tr><th style={tTh}>Title</th><th style={tTh}>Teacher · Subject</th><th style={tTh}>When</th><th style={tTh}>Spots</th><th style={tTh}>Price</th><th style={tTh}>Status</th><th style={{ ...tTh, textAlign: 'right' }}>Actions</th></tr></thead>
+            <tbody>
+              {filtered.map(s => {
+                const enrolled = enrollCounts[s.id] || 0
+                const spotsLeft = s.max_spots - enrolled
+                return (
+                <tr key={s.id} style={{ background: s.deleted_at ? '#FFF5F5' : 'transparent' }}>
+                  <td style={{ ...tTd, fontWeight: '700' }}>{s.title}{s.deleted_at && <span style={{ marginLeft: '6px' }}><StatusBadge status="hidden" /></span>}</td>
+                  <td style={tTd}>{s.teachers?.profiles?.full_name} · {s.subject}</td>
+                  <td style={tTd}>{s.session_date} · {s.start_time}–{s.end_time}</td>
+                  <td style={tTd}>{enrolled}/{s.max_spots}{spotsLeft > 0 ? ' · ' + spotsLeft + ' left' : ' · Full'}</td>
+                  <td style={tTd}>{s.price > 0 ? 'GH₵ ' + s.price : '-'}</td>
+                  <td style={tTd}><span style={{ fontSize: '12px', padding: '3px 10px', borderRadius: '20px', fontWeight: '600', background: s.session_date >= today ? '#DCFCE7' : '#F1F5F9', color: s.session_date >= today ? '#166534' : '#64748B' }}>{s.session_date >= today ? 'Upcoming' : 'Completed'}</span></td>
+                  <td style={{ ...tTd, textAlign: 'right', whiteSpace: 'nowrap' }}>
+                    <button onClick={() => setSelectedSession(s)} style={tBtn}>View / Edit</button>
+                    {s.deleted_at ? <button onClick={() => onToggle(s.id, false)} style={{ ...btnGreen, padding: '6px 12px' }}>Restore</button> : <button onClick={() => onToggle(s.id, true)} style={{ ...btnRed, padding: '6px 12px' }}>Hide</button>}
+                  </td>
+                </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   )
 }
@@ -2354,18 +2361,24 @@ function OnboardingTab({ teachers, allReviews, allBookings }) {
         <span style={{ fontSize: '13px', color: '#64748B' }}>{filtered.length} teacher{filtered.length !== 1 ? 's' : ''}</span>
         <button onClick={() => exportCSV(filtered.map(t => ({ name: t.profiles?.full_name, city: t.profiles?.city, country: t.profiles?.country, subjects: t.subjects?.join(', '), verified: t.is_verified })), 'onboarding.csv')} style={btnExport}>⬇ CSV</button>
       </div>
-      {filtered.length === 0 ? <Empty text="🎉 All teachers have uploaded certificates." /> : filtered.map(t => (
-        <div key={t.id} style={{ background: '#fff', borderRadius: '12px', padding: '1rem 1.5rem', border: '1px solid #E2E8F0', display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
-          <AdminAvatar name={t.profiles?.full_name} url={t.profiles?.avatar_url} />
-          <div style={{ flex: 1, minWidth: '180px' }}>
-            <div style={{ fontSize: '15px', fontWeight: '600', color: '#111', marginBottom: '2px' }}>{t.profiles?.full_name}</div>
-            <div style={{ fontSize: '13px', color: '#64748B' }}>📍 {t.profiles?.city}, {t.profiles?.country}{t.subjects?.length > 0 && ` · ${t.subjects.slice(0,3).join(', ')}`}</div>
-          </div>
-          <StatusBadge status="pending" />
-          <StatusBadge status={t.is_verified ? 'verified' : 'unverified'} />
-          <button onClick={() => setSelected(t)} style={{ padding: '7px 16px', background: '#F5F3FF', color: '#6D28D9', border: '1px solid #DDD6FE', borderRadius: '8px', fontSize: '13px', cursor: 'pointer', fontWeight: '700' }}>View →</button>
+      {filtered.length === 0 ? <Empty text="🎉 All teachers have uploaded certificates." /> : (
+        <div style={tableWrap}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '760px' }}>
+            <thead><tr><th style={tTh}>Teacher</th><th style={tTh}>Location</th><th style={tTh}>Subjects</th><th style={tTh}>Verified</th><th style={{ ...tTh, textAlign: 'right' }}>Review</th></tr></thead>
+            <tbody>
+              {filtered.map(t => (
+                <tr key={t.id}>
+                  <td style={tTd}><div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}><AdminAvatar name={t.profiles?.full_name} url={t.profiles?.avatar_url} size={34} /><span style={{ fontWeight: '600' }}>{t.profiles?.full_name}</span></div></td>
+                  <td style={tTd}>{[t.profiles?.city, t.profiles?.country].filter(Boolean).join(', ') || '-'}</td>
+                  <td style={tTd}>{t.subjects?.length > 0 ? t.subjects.slice(0,3).join(', ') : '-'}</td>
+                  <td style={tTd}><StatusBadge status={t.is_verified ? 'verified' : 'unverified'} /></td>
+                  <td style={{ ...tTd, textAlign: 'right' }}><button onClick={() => setSelected(t)} style={tBtn}>View</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-      ))}
+      )}
     </div>
   )
 }
@@ -2398,30 +2411,27 @@ function QualityTab({ teachers }) {
         <span style={{ fontSize: '13px', color: '#64748B' }}>{filtered.length} teacher{filtered.length !== 1 ? 's' : ''}</span>
         <button onClick={() => exportCSV(filtered.map((t,i) => ({ rank: i+1, name: t.profiles?.full_name, city: t.profiles?.city, quality_score: t.qualityScore, avg_rating: t.avgRating, reviews: t.reviewCount, bookings: t.bookingCount, verified: t.is_verified })), 'quality_scores.csv')} style={btnExport}>⬇ CSV</button>
       </div>
-      {filtered.length === 0 ? <Empty text="No teachers match filters." /> : filtered.map((t, i) => {
-        const { bg, color } = scoreColor(t.qualityScore)
-        return (
-          <div key={t.id} style={{ background: '#fff', borderRadius: '12px', padding: '1rem 1.5rem', border: '1px solid #E2E8F0', display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
-            <div style={{ width: '32px', height: '32px', borderRadius: '50%', background: '#F1F5F9', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '13px', fontWeight: '700', color: '#64748B', flexShrink: 0 }}>{i + 1}</div>
-            <AdminAvatar name={t.profiles?.full_name} url={t.profiles?.avatar_url} />
-            <div style={{ flex: 1, minWidth: '160px' }}>
-              <div style={{ fontSize: '15px', fontWeight: '700', color: '#111', marginBottom: '4px' }}>{t.profiles?.full_name}</div>
-              <div style={{ fontSize: '13px', color: '#64748B' }}>⭐ {t.avgRating} ({t.reviewCount} reviews) · 📅 {t.bookingCount} bookings</div>
-            </div>
-            <div style={{ minWidth: '160px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '5px' }}>
-                <span style={{ fontSize: '12px', color: '#64748B', fontWeight: '600' }}>{scoreLabel(t.qualityScore)}</span>
-                <span style={{ fontSize: '13px', fontWeight: '700', color: '#111' }}>{t.qualityScore}/100</span>
-              </div>
-              <div style={{ height: '7px', background: '#F1F5F9', borderRadius: '4px', overflow: 'hidden' }}>
-                <div style={{ height: '100%', width: `${t.qualityScore}%`, background: color, borderRadius: '4px' }} />
-              </div>
-            </div>
-            <span style={{ fontSize: '12px', padding: '4px 12px', borderRadius: '20px', fontWeight: '700', background: bg, color }}>{t.qualityScore}/100</span>
-            <StatusBadge status={t.is_verified ? 'verified' : 'unverified'} />
-          </div>
-        )
-      })}
+      {filtered.length === 0 ? <Empty text="No teachers match filters." /> : (
+        <div style={tableWrap}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '860px' }}>
+            <thead><tr><th style={{ ...tTh, width: '40px' }}>#</th><th style={tTh}>Teacher</th><th style={tTh}>Reviews · Bookings</th><th style={tTh}>Score</th><th style={tTh}>Verified</th></tr></thead>
+            <tbody>
+              {filtered.map((t, i) => {
+                const { bg, color } = scoreColor(t.qualityScore)
+                return (
+                <tr key={t.id}>
+                  <td style={{ ...tTd, fontWeight: '700', color: '#64748B' }}>{i + 1}</td>
+                  <td style={tTd}><div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}><AdminAvatar name={t.profiles?.full_name} url={t.profiles?.avatar_url} size={34} /><span style={{ fontWeight: '700' }}>{t.profiles?.full_name}</span></div></td>
+                  <td style={tTd}>⭐ {t.avgRating} ({t.reviewCount}) · 📅 {t.bookingCount}</td>
+                  <td style={tTd}><div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: '170px' }}><div style={{ flex: 1, height: '7px', background: '#F1F5F9', borderRadius: '4px', overflow: 'hidden' }}><div style={{ height: '100%', width: `${t.qualityScore}%`, background: color, borderRadius: '4px' }} /></div><span style={{ fontSize: '12px', fontWeight: '700', padding: '3px 10px', borderRadius: '20px', background: bg, color }}>{t.qualityScore}</span></div></td>
+                  <td style={tTd}><StatusBadge status={t.is_verified ? 'verified' : 'unverified'} /></td>
+                </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   )
 }
