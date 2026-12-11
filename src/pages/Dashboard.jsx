@@ -210,9 +210,9 @@ function ViewFileBtn({ url, name, label = 'View' }) {
   )
 }
 
-function Sidebar({ tab, setTab, pendingApplications, pendingCerts, pendingDocs, pendingPhotos, pendingFlags, pendingPayouts, pendingRefunds, incompletCount, contactFlagCount, isNarrow, navOpen, setNavOpen }) {
+function Sidebar({ tab, setTab, pendingApplications, pendingCerts, pendingDocs, pendingVideos, pendingPhotos, pendingFlags, pendingPayouts, pendingRefunds, incompletCount, contactFlagCount, isNarrow, navOpen, setNavOpen }) {
   const [collapsed, setCollapsed] = useState({})
-  const attention = (pendingApplications||0)+(pendingCerts||0)+(pendingDocs||0)+(pendingPhotos||0)+(pendingFlags||0)+(pendingPayouts||0)+(pendingRefunds||0)+(contactFlagCount||0)
+  const attention = (pendingApplications||0)+(pendingCerts||0)+(pendingDocs||0)+(pendingVideos||0)+(pendingPhotos||0)+(pendingFlags||0)+(pendingPayouts||0)+(pendingRefunds||0)+(contactFlagCount||0)
   const groups = [
     { label: null, items: [{ key: 'overview', icon: '📊', label: 'Overview' }] },
     { label: 'People', items: [
@@ -220,6 +220,7 @@ function Sidebar({ tab, setTab, pendingApplications, pendingCerts, pendingDocs, 
       { key: 'registrations', icon: '🗂️', label: 'Registrations' },
       { key: 'certificates', icon: '📋', label: 'Certificates', badge: pendingCerts || null },
       { key: 'documents', icon: '🪪', label: 'Documents', badge: pendingDocs || null },
+      { key: 'videos', icon: '🎬', label: 'Intro Videos', badge: pendingVideos || null },
       { key: 'photos', icon: '🖼️', label: 'Photo Reviews', badge: pendingPhotos || null },
       { key: 'teachers', icon: '👩‍🏫', label: 'Teachers' },
       { key: 'learners', icon: '📚', label: 'Learners' },
@@ -841,6 +842,7 @@ export default function Dashboard() {
   const [teachers, setTeachers] = useState([])
   const [certificates, setCertificates] = useState([])
   const [documents, setDocuments] = useState([])
+  const [videos, setVideos] = useState([])
   const [reviews, setReviews] = useState([])
   const [allUsers, setAllUsers] = useState([])
   const [bookings, setBookings] = useState([])
@@ -869,7 +871,7 @@ export default function Dashboard() {
       { data: teacherData }, { data: certData }, { data: docData }, { data: reviewData },
       { data: userData }, { data: bookingData }, { data: sessionData }, { data: paymentData },
       { data: referralData }, { data: announcementData }, { data: auditData }, { data: flagData },
-      { data: enrollData }
+      { data: enrollData }, { data: videoData }
     ] = await Promise.all([
       supabase.from('teachers').select('*, profiles (full_name, city, country, avatar_url, status, created_at)').order('is_verified', { ascending: true }),
       supabase.from('certificates').select('*, teachers:teacher_id (profiles (full_name))').order('uploaded_at', { ascending: false }),
@@ -884,6 +886,7 @@ export default function Dashboard() {
       supabase.from('audit_logs').select('*, admins (full_name)').order('created_at', { ascending: false }).limit(500),
       supabase.from('flags').select('*, reporter:reporter_id (full_name)').order('created_at', { ascending: false }),
       supabase.from('enrollments').select('session_id'),
+      supabase.from('pitch_videos').select('*, teachers:teacher_id (profiles (full_name))'),
     ])
 
     const enrollCounts = {}
@@ -908,7 +911,7 @@ export default function Dashboard() {
     }).sort((a, b) => b.qualityScore - a.qualityScore)
 
     setTeachers(scoredTeachers)
-    setCertificates(certData || []); setDocuments(docData || []); setReviews(reviewData || [])
+    setCertificates(certData || []); setDocuments(docData || []); setVideos(videoData || []); setReviews(reviewData || [])
     setAllUsers(userData || []); setBookings(bookingData || []); setSessions(sessionData || [])
     setPayments(paymentData || []); setReferrals(referralData || []); setIncompletTeachers(incomplete)
     setAnnouncements(announcementData || []); setAuditLogs(auditData || []); setFlags(flagData || [])
@@ -942,6 +945,7 @@ export default function Dashboard() {
     await log(`Certificate ${status}`, 'certificate', id); showMsg(`✅ Certificate ${status}.`); fetchAll()
   }
   const updateDoc = async (id, status) => { await supabase.from('teacher_documents').update({ status }).eq('id', id); await log(`Document ${status}`, 'document', id); showMsg(`✅ Document ${status}.`); fetchAll() }
+  const updateVideo = async (id, status) => { await supabase.from('pitch_videos').update({ status }).eq('id', id); await log(`Introductory video ${status}`, 'video', id); showMsg(`✅ Introductory video ${status}.`); fetchAll() }
   const updateTeacher = async (id, is_verified) => { await supabase.from('teachers').update({ is_verified }).eq('id', id); await log(is_verified ? 'Teacher verified' : 'Teacher unverified', 'teacher', id); showMsg(`✅ Teacher ${is_verified ? 'verified' : 'unverified'}.`); fetchAll() }
 
   const approvePhoto = async (userId, pendingUrl, name = '') => {
@@ -1103,6 +1107,7 @@ export default function Dashboard() {
   const pendingPhotos = allUsers.filter(u => u.pending_avatar_url).length
   const pendingPayouts = bookings.filter(b => b.payment_status === 'paid' && b.payout_status === 'pending' && b.status !== 'cancelled').length
   const pendingRefunds = bookings.filter(b => b.refund_status === 'pending').length
+  const pendingVideos = videos.filter(v => (v.status || 'pending') === 'pending').length
 
   const regId = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('reg') : null
   if (regId) return (<RegistrationView teacherId={regId} teachers={teachers} documents={documents} certificates={certificates} onReviewDoc={reviewDoc} onReviewCert={reviewCert} onApprovePhoto={approvePhoto} onDeclinePhoto={declinePhotoReg} onApprove={approveApplication} onDecline={declineRegistration} />)
@@ -1153,7 +1158,7 @@ export default function Dashboard() {
         </div>
       </nav>
       <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
-        <Sidebar tab={tab} setTab={setTab} pendingApplications={pendingApplications} pendingCerts={stats.pendingCerts} pendingDocs={stats.pendingDocs} pendingPhotos={pendingPhotos} pendingFlags={pendingFlags} pendingPayouts={pendingPayouts} pendingRefunds={pendingRefunds} incompletCount={incompletTeachers.length} contactFlagCount={contactFlags.length} isNarrow={isNarrow} navOpen={navOpen} setNavOpen={setNavOpen} />
+        <Sidebar tab={tab} setTab={setTab} pendingApplications={pendingApplications} pendingCerts={stats.pendingCerts} pendingDocs={stats.pendingDocs} pendingVideos={pendingVideos} pendingPhotos={pendingPhotos} pendingFlags={pendingFlags} pendingPayouts={pendingPayouts} pendingRefunds={pendingRefunds} incompletCount={incompletTeachers.length} contactFlagCount={contactFlags.length} isNarrow={isNarrow} navOpen={navOpen} setNavOpen={setNavOpen} />
         <main style={{ flex: 1, overflowY: 'auto', padding: '1.5rem 2rem' }}>
           {message && (
             <div style={{ background: message.startsWith('✅') ? '#DCFCE7' : '#FEE2E2', color: message.startsWith('✅') ? '#166534' : '#991B1B', padding: '12px 16px', borderRadius: '10px', fontSize: '14px', marginBottom: '1.25rem', border: `1px solid ${message.startsWith('✅') ? '#BBF7D0' : '#FECACA'}`, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -1170,6 +1175,7 @@ export default function Dashboard() {
               {tab === 'registrations' && <RegistrationsTab teachers={teachers} allUsers={allUsers} />}
               {tab === 'certificates' && <CertificatesTab certificates={certificates} onUpdate={updateCert} onRefresh={fetchAll} setMessage={showMsg} log={log} teachers={teachers} />}
               {tab === 'documents' && <DocumentsTab documents={documents} onUpdate={updateDoc} onRefresh={fetchAll} setMessage={showMsg} log={log} teachers={teachers} />}
+              {tab === 'videos' && <VideosTab videos={videos} onUpdate={updateVideo} />}
               {tab === 'photos' && <PhotoReviewsTab users={allUsers} onApprove={approvePhoto} onReject={rejectPhoto} />}
               {tab === 'teachers' && <TeachersTab teachers={teachers} allReviews={reviews} allBookings={bookings} onVerify={updateTeacher} onSuspend={suspendUser} onDelete={deleteUser} onUpdateProfile={updateUserProfile} onUpdateTeacher={updateTeacherProfile} />}
               {tab === 'learners' && <LearnersTab users={allUsers.filter(u => u.role === 'learner')} allBookings={bookings} onSuspend={suspendUser} onDelete={deleteUser} onUpdateProfile={updateUserProfile} />}
@@ -1539,6 +1545,64 @@ function PhotoReviewsTab({ users, onApprove, onReject }) {
           onConfirm={(reason) => { onReject(rejecting.id, rejecting.full_name, reason); setRejecting(null) }}
           onCancel={() => setRejecting(null)}
         />
+      )}
+    </div>
+  )
+}
+
+function VideosTab({ videos, onUpdate }) {
+  const [f, setF] = useState({ status: 'all', dateFrom: '', dateTo: '', search: '' })
+  const sorted = [...(videos || [])].sort((a, b) => new Date(b.uploaded_at || b.created_at || 0) - new Date(a.uploaded_at || a.created_at || 0))
+  const pendingCount = (videos || []).filter(v => (v.status || 'pending') === 'pending').length
+  const filtered = sorted.filter(v => {
+    const st = v.status || 'pending'
+    if (f.status !== 'all' && st !== f.status) return false
+    const vdate = v.uploaded_at || v.created_at
+    if (f.dateFrom && vdate && new Date(vdate) < new Date(f.dateFrom)) return false
+    if (f.dateTo && vdate && new Date(vdate) > new Date(f.dateTo + 'T23:59:59')) return false
+    if (f.search && !v.title?.toLowerCase().includes(f.search.toLowerCase()) && !v.teachers?.profiles?.full_name?.toLowerCase().includes(f.search.toLowerCase())) return false
+    return true
+  })
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+        <h3 style={{ fontSize: '16px', fontWeight: '700', color: '#111', margin: 0 }}>Introductory Videos</h3>
+        {pendingCount > 0 && <span style={{ fontSize: '12px', fontWeight: '700', padding: '4px 12px', borderRadius: '50px', background: '#FEF9C3', color: '#854D0E' }}>{pendingCount} awaiting review</span>}
+      </div>
+      <p style={{ fontSize: '13px', color: '#64748B', margin: 0 }}>Only approved videos appear on a teacher&apos;s public profile. Watch each one before approving.</p>
+
+      <FilterBar filters={[
+        { key: 'search', label: 'Search', type: 'text', value: f.search, placeholder: 'Title or teacher...', width: '160px' },
+        { key: 'status', label: 'Status', type: 'select', value: f.status, options: [{ value: 'all', label: 'All statuses' },{ value: 'pending', label: 'Pending' },{ value: 'approved', label: 'Approved' },{ value: 'declined', label: 'Declined' }] },
+        { key: 'dateFrom', label: 'From', type: 'date', value: f.dateFrom },
+        { key: 'dateTo', label: 'To', type: 'date', value: f.dateTo },
+      ]} onChange={(key, val) => setF(prev => ({ ...prev, [key]: val }))} onClear={() => setF({ status: 'all', dateFrom: '', dateTo: '', search: '' })} />
+
+      <div style={{ fontSize: '13px', color: '#64748B' }}>{filtered.length} video{filtered.length !== 1 ? 's' : ''}</div>
+
+      {filtered.length === 0 ? <Empty text="No introductory videos match filters." /> : (
+        <div style={tableWrap}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '820px' }}>
+            <thead><tr><th style={tTh}>Title</th><th style={tTh}>Teacher</th><th style={tTh}>Uploaded</th><th style={tTh}>Status</th><th style={{ ...tTh, textAlign: 'right' }}>Actions</th></tr></thead>
+            <tbody>
+              {filtered.map(v => (
+                <tr key={v.id}>
+                  <td style={{ ...tTd, fontWeight: '600' }}>{v.title || 'Untitled'}</td>
+                  <td style={tTd}>{v.teachers?.profiles?.full_name || '-'}</td>
+                  <td style={tTd}>{(v.uploaded_at || v.created_at) ? new Date(v.uploaded_at || v.created_at).toLocaleDateString() : '-'}</td>
+                  <td style={tTd}><StatusBadge status={v.status || 'pending'} /></td>
+                  <td style={{ ...tTd, textAlign: 'right', whiteSpace: 'nowrap' }}>
+                    <span style={{ marginRight: '4px' }}><ViewFileBtn url={v.video_url} name={v.title} label="Play" /></span>
+                    {(v.status || 'pending') !== 'approved' && <button onClick={() => onUpdate(v.id, 'approved')} style={{ ...btnGreen, padding: '6px 10px', marginRight: '4px' }}>Approve</button>}
+                    {(v.status || 'pending') !== 'declined' && <button onClick={() => onUpdate(v.id, 'declined')} style={{ ...btnRed, padding: '6px 10px', marginRight: '4px' }}>Decline</button>}
+                    {(v.status || 'pending') !== 'pending' && <button onClick={() => onUpdate(v.id, 'pending')} style={{ ...btnYellow, padding: '6px 10px' }}>Reset</button>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   )
