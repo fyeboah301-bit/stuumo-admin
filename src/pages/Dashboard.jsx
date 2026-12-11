@@ -131,6 +131,7 @@ function StatusBadge({ status }) {
     hidden: { bg: '#FEE2E2', color: '#991B1B' }, unverified: { bg: '#FEF9C3', color: '#854D0E' },
     confirmed: { bg: '#DCFCE7', color: '#166534' }, success: { bg: '#DCFCE7', color: '#166534' },
     failed: { bg: '#FEE2E2', color: '#991B1B' }, cancelled: { bg: '#F1F5F9', color: '#64748B' },
+    deleted: { bg: '#F1F5F9', color: '#64748B' },
   }
   const style = map[status?.toLowerCase()] || { bg: '#F1F5F9', color: '#64748B' }
   return <span style={{ fontSize: '12px', padding: '3px 10px', borderRadius: '20px', fontWeight: '600', background: style.bg, color: style.color, textTransform: 'capitalize', whiteSpace: 'nowrap' }}>{status}</span>
@@ -457,18 +458,18 @@ function ApplicationDetail({ teacher, onApprove, onReject, onReviewDoc, onReview
       {videos.length > 0 && (
         <DrawerSection title={`Introductory Video (${videos.length})`}>
           {videos.map(v => {
-            const st = v.status || 'pending'
-            const pill = st === 'approved' ? { bg: '#DCFCE7', c: '#166534', t: 'Approved' } : st === 'declined' ? { bg: '#FEE2E2', c: '#991B1B', t: 'Declined' } : { bg: '#FEF9C3', c: '#854D0E', t: 'Pending' }
+            const st = v.deleted_at ? 'deleted' : (v.status || 'pending')
+            const pill = st === 'approved' ? { bg: '#DCFCE7', c: '#166534', t: 'Approved' } : st === 'declined' ? { bg: '#FEE2E2', c: '#991B1B', t: 'Declined' } : st === 'deleted' ? { bg: '#F1F5F9', c: '#64748B', t: 'Deleted by teacher' } : { bg: '#FEF9C3', c: '#854D0E', t: 'Pending' }
             return (
-            <div key={v.id} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '9px 12px', background: '#F8FAFC', borderRadius: '8px', border: '1px solid #E2E8F0', marginBottom: '6px', flexWrap: 'wrap' }}>
+            <div key={v.id} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '9px 12px', background: '#F8FAFC', borderRadius: '8px', border: '1px solid #E2E8F0', marginBottom: '6px', flexWrap: 'wrap', opacity: v.deleted_at ? 0.7 : 1 }}>
               <span style={{ fontSize: '18px' }}>🎬</span>
               <div style={{ flex: 1, minWidth: '120px' }}>
                 <div style={{ fontSize: '13px', fontWeight: '600', color: '#111' }}>{v.title}</div>
-                <span style={{ display: 'inline-block', marginTop: '4px', fontSize: '11px', fontWeight: '700', padding: '2px 9px', borderRadius: '50px', background: pill.bg, color: pill.c }}>{pill.t}</span>
+                <span style={{ display: 'inline-block', marginTop: '4px', fontSize: '11px', fontWeight: '700', padding: '2px 9px', borderRadius: '50px', background: pill.bg, color: pill.c }}>{pill.t}{v.deleted_at ? ` · ${new Date(v.deleted_at).toLocaleDateString()}` : ''}</span>
               </div>
               <ViewFileBtn url={v.video_url} name={v.title} label="Play" />
-              {st !== 'approved' && <button onClick={() => reviewVideo(v.id, 'approved')} style={{ ...btnGreen, padding: '6px 10px' }}>Approve</button>}
-              {st !== 'declined' && <button onClick={() => reviewVideo(v.id, 'declined')} style={{ ...btnRed, padding: '6px 10px' }}>Decline</button>}
+              {!v.deleted_at && st !== 'approved' && <button onClick={() => reviewVideo(v.id, 'approved')} style={{ ...btnGreen, padding: '6px 10px' }}>Approve</button>}
+              {!v.deleted_at && st !== 'declined' && <button onClick={() => reviewVideo(v.id, 'declined')} style={{ ...btnRed, padding: '6px 10px' }}>Decline</button>}
             </div>
           )})}
         </DrawerSection>
@@ -1107,7 +1108,7 @@ export default function Dashboard() {
   const pendingPhotos = allUsers.filter(u => u.pending_avatar_url).length
   const pendingPayouts = bookings.filter(b => b.payment_status === 'paid' && b.payout_status === 'pending' && b.status !== 'cancelled').length
   const pendingRefunds = bookings.filter(b => b.refund_status === 'pending').length
-  const pendingVideos = videos.filter(v => (v.status || 'pending') === 'pending').length
+  const pendingVideos = videos.filter(v => !v.deleted_at && (v.status || 'pending') === 'pending').length
 
   const regId = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('reg') : null
   if (regId) return (<RegistrationView teacherId={regId} teachers={teachers} documents={documents} certificates={certificates} onReviewDoc={reviewDoc} onReviewCert={reviewCert} onApprovePhoto={approvePhoto} onDeclinePhoto={declinePhotoReg} onApprove={approveApplication} onDecline={declineRegistration} />)
@@ -1553,9 +1554,9 @@ function PhotoReviewsTab({ users, onApprove, onReject }) {
 function VideosTab({ videos, onUpdate }) {
   const [f, setF] = useState({ status: 'all', dateFrom: '', dateTo: '', search: '' })
   const sorted = [...(videos || [])].sort((a, b) => new Date(b.uploaded_at || b.created_at || 0) - new Date(a.uploaded_at || a.created_at || 0))
-  const pendingCount = (videos || []).filter(v => (v.status || 'pending') === 'pending').length
+  const pendingCount = (videos || []).filter(v => !v.deleted_at && (v.status || 'pending') === 'pending').length
   const filtered = sorted.filter(v => {
-    const st = v.status || 'pending'
+    const st = v.deleted_at ? 'deleted' : (v.status || 'pending')
     if (f.status !== 'all' && st !== f.status) return false
     const vdate = v.uploaded_at || v.created_at
     if (f.dateFrom && vdate && new Date(vdate) < new Date(f.dateFrom)) return false
@@ -1574,7 +1575,7 @@ function VideosTab({ videos, onUpdate }) {
 
       <FilterBar filters={[
         { key: 'search', label: 'Search', type: 'text', value: f.search, placeholder: 'Title or teacher...', width: '160px' },
-        { key: 'status', label: 'Status', type: 'select', value: f.status, options: [{ value: 'all', label: 'All statuses' },{ value: 'pending', label: 'Pending' },{ value: 'approved', label: 'Approved' },{ value: 'declined', label: 'Declined' }] },
+        { key: 'status', label: 'Status', type: 'select', value: f.status, options: [{ value: 'all', label: 'All statuses' },{ value: 'pending', label: 'Pending' },{ value: 'approved', label: 'Approved' },{ value: 'declined', label: 'Declined' },{ value: 'deleted', label: 'Deleted (history)' }] },
         { key: 'dateFrom', label: 'From', type: 'date', value: f.dateFrom },
         { key: 'dateTo', label: 'To', type: 'date', value: f.dateTo },
       ]} onChange={(key, val) => setF(prev => ({ ...prev, [key]: val }))} onClear={() => setF({ status: 'all', dateFrom: '', dateTo: '', search: '' })} />
@@ -1591,12 +1592,16 @@ function VideosTab({ videos, onUpdate }) {
                   <td style={{ ...tTd, fontWeight: '600' }}>{v.title || 'Untitled'}</td>
                   <td style={tTd}>{v.teachers?.profiles?.full_name || '-'}</td>
                   <td style={tTd}>{(v.uploaded_at || v.created_at) ? new Date(v.uploaded_at || v.created_at).toLocaleDateString() : '-'}</td>
-                  <td style={tTd}><StatusBadge status={v.status || 'pending'} /></td>
+                  <td style={tTd}><StatusBadge status={v.deleted_at ? 'deleted' : (v.status || 'pending')} /></td>
                   <td style={{ ...tTd, textAlign: 'right', whiteSpace: 'nowrap' }}>
                     <span style={{ marginRight: '4px' }}><ViewFileBtn url={v.video_url} name={v.title} label="Play" /></span>
-                    {(v.status || 'pending') !== 'approved' && <button onClick={() => onUpdate(v.id, 'approved')} style={{ ...btnGreen, padding: '6px 10px', marginRight: '4px' }}>Approve</button>}
-                    {(v.status || 'pending') !== 'declined' && <button onClick={() => onUpdate(v.id, 'declined')} style={{ ...btnRed, padding: '6px 10px', marginRight: '4px' }}>Decline</button>}
-                    {(v.status || 'pending') !== 'pending' && <button onClick={() => onUpdate(v.id, 'pending')} style={{ ...btnYellow, padding: '6px 10px' }}>Reset</button>}
+                    {v.deleted_at ? (
+                      <span style={{ fontSize: '12px', color: '#64748B' }}>Deleted by teacher{v.deleted_at ? ` · ${new Date(v.deleted_at).toLocaleDateString()}` : ''}</span>
+                    ) : (<>
+                      {(v.status || 'pending') !== 'approved' && <button onClick={() => onUpdate(v.id, 'approved')} style={{ ...btnGreen, padding: '6px 10px', marginRight: '4px' }}>Approve</button>}
+                      {(v.status || 'pending') !== 'declined' && <button onClick={() => onUpdate(v.id, 'declined')} style={{ ...btnRed, padding: '6px 10px', marginRight: '4px' }}>Decline</button>}
+                      {(v.status || 'pending') !== 'pending' && <button onClick={() => onUpdate(v.id, 'pending')} style={{ ...btnYellow, padding: '6px 10px' }}>Reset</button>}
+                    </>)}
                   </td>
                 </tr>
               ))}
