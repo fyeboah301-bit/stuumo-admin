@@ -1567,6 +1567,26 @@ function TeamTab({ admin, log, setMessage }) {
   const [draftRole, setDraftRole] = useState('specialist')
   const [draftPerms, setDraftPerms] = useState({})
   const [saving, setSaving] = useState(false)
+  const [showInvite, setShowInvite] = useState(false)
+  const [invName, setInvName] = useState('')
+  const [invEmail, setInvEmail] = useState('')
+  const [invRole, setInvRole] = useState('specialist')
+  const [inviting, setInviting] = useState(false)
+  const [inviteLink, setInviteLink] = useState('')
+
+  const sendInvite = async (e) => {
+    e.preventDefault(); setInviting(true); setInviteLink('')
+    try {
+      const { data, error } = await supabase.functions.invoke('invite-admin', { body: { name: invName.trim(), email: invEmail.trim(), role: invRole } })
+      if (error) throw error
+      if (data?.error) throw new Error(data.error)
+      setMessage?.(data?.emailed ? `✅ Invite emailed to ${invEmail.trim()}.` : `✅ Admin created. Email isn’t configured — copy the invite link below.`)
+      if (!data?.emailed && data?.invite_url) setInviteLink(data.invite_url)
+      await log?.(`Invited ${invEmail.trim()} as ${ROLE_LABELS[invRole]}`, 'admin', invEmail.trim())
+      setInvName(''); setInvEmail(''); setInvRole('specialist'); if (data?.emailed) setShowInvite(false); load()
+    } catch (err) { setMessage?.('Error: ' + (err.message || err)) }
+    finally { setInviting(false) }
+  }
 
   const load = async () => {
     const { data } = await supabase.from('admins').select('*').order('full_name', { nullsFirst: false })
@@ -1601,8 +1621,41 @@ function TeamTab({ admin, log, setMessage }) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
       <h3 style={{ fontSize: '16px', fontWeight: '700', color: '#111', margin: 0 }}>Team &amp; Access</h3>
       <p style={{ fontSize: '13px', color: '#64748B', margin: 0, lineHeight: 1.5 }}>
-        Assign each admin a role, then fine-tune their access per section if needed. Roles are presets — a manager can switch any individual toggle on or off for one person. Finance is restricted to Managers by default (and locked server-side). New admins are added by creating their login in Supabase; they then appear here.
+        Assign each admin a role, then fine-tune their access per section if needed. Roles are presets — a manager can switch any individual toggle on or off for one person. Finance is restricted to Managers by default (and locked server-side).
       </p>
+
+      <div>
+        <button onClick={() => { setShowInvite(v => !v); setInviteLink('') }} style={{ padding: '9px 18px', background: showInvite ? '#F1F5F9' : '#6D28D9', color: showInvite ? '#64748B' : '#fff', border: showInvite ? '1px solid #E2E8F0' : 'none', borderRadius: '8px', fontSize: '13px', cursor: 'pointer', fontFamily: 'inherit', fontWeight: '700' }}>
+          {showInvite ? '✕ Cancel' : '➕ Invite admin'}
+        </button>
+      </div>
+
+      {showInvite && (
+        <div style={{ background: '#fff', borderRadius: '12px', border: '1px solid #6D28D9', overflow: 'hidden' }}>
+          <div style={{ background: '#6D28D9', padding: '12px 18px' }}><h3 style={{ color: '#fff', fontSize: '14px', fontWeight: '700', margin: 0 }}>Invite a new admin</h3></div>
+          <form onSubmit={sendInvite} style={{ padding: '18px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+              <div><label style={formLbl}>Full name</label><input style={formInp} placeholder="e.g. Ama Mensah" value={invName} onChange={e => setInvName(e.target.value)} /></div>
+              <div><label style={formLbl}>Email *</label><input style={formInp} type="email" placeholder="name@stuumo.com" value={invEmail} onChange={e => setInvEmail(e.target.value)} required /></div>
+            </div>
+            <div style={{ maxWidth: '240px' }}>
+              <label style={formLbl}>Role</label>
+              <select style={{ ...formInp, cursor: 'pointer' }} value={invRole} onChange={e => setInvRole(e.target.value)}>
+                {ROLES.map(r => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
+              </select>
+              <div style={{ fontSize: '12px', color: '#64748B', marginTop: '6px' }}>{ROLE_BLURB[invRole]}</div>
+            </div>
+            <div><button type="submit" disabled={inviting} style={{ padding: '10px 20px', background: inviting ? '#E2E8F0' : '#6D28D9', color: inviting ? '#64748B' : '#fff', border: 'none', borderRadius: '8px', fontSize: '14px', cursor: inviting ? 'not-allowed' : 'pointer', fontFamily: 'inherit', fontWeight: '700' }}>{inviting ? 'Sending…' : 'Send invite'}</button></div>
+            {inviteLink && (
+              <div style={{ background: '#FEF9C3', borderRadius: '8px', padding: '12px 14px', fontSize: '12px', color: '#854D0E' }}>
+                <div style={{ fontWeight: '700', marginBottom: '6px' }}>Share this invite link with them (email isn’t configured):</div>
+                <div style={{ wordBreak: 'break-all', color: '#6D28D9', fontWeight: '600' }}>{inviteLink}</div>
+                <button type="button" onClick={() => { try { navigator.clipboard.writeText(inviteLink) } catch (e) {} }} style={{ marginTop: '8px', padding: '5px 12px', background: '#fff', border: '1px solid #FDE68A', borderRadius: '6px', fontSize: '12px', cursor: 'pointer', fontFamily: 'inherit', fontWeight: '700', color: '#854D0E' }}>Copy link</button>
+              </div>
+            )}
+          </form>
+        </div>
+      )}
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
         {admins.map(a => {
