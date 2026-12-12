@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useAdmin } from '../context/AdminContext'
 import { supabase } from '../lib/supabase'
 import { BANKS_BY_COUNTRY, MOMO_BY_COUNTRY } from '../data/payout'
+import { canAccess, firstAllowedTab, SECTIONS, ALL_TABS, TAB_LABELS, ROLES, ROLE_LABELS, ROLE_BLURB, FINANCE_TABS, effectiveMap } from '../lib/permissions'
 
 const sendEmail = async (payload) => {
   try { await supabase.functions.invoke('send-booking-email', { body: payload }) }
@@ -211,7 +212,7 @@ function ViewFileBtn({ url, name, label = 'View' }) {
   )
 }
 
-function Sidebar({ tab, setTab, pendingApplications, pendingCerts, pendingDocs, pendingVideos, pendingPhotos, pendingFlags, pendingPayouts, pendingRefunds, incompletCount, contactFlagCount, isNarrow, navOpen, setNavOpen }) {
+function Sidebar({ admin, tab, setTab, pendingApplications, pendingCerts, pendingDocs, pendingVideos, pendingPhotos, pendingFlags, pendingPayouts, pendingRefunds, incompletCount, contactFlagCount, isNarrow, navOpen, setNavOpen }) {
   const [collapsed, setCollapsed] = useState({})
   const attention = (pendingApplications||0)+(pendingCerts||0)+(pendingDocs||0)+(pendingVideos||0)+(pendingPhotos||0)+(pendingFlags||0)+(pendingPayouts||0)+(pendingRefunds||0)+(contactFlagCount||0)
   const groups = [
@@ -249,8 +250,14 @@ function Sidebar({ tab, setTab, pendingApplications, pendingCerts, pendingDocs, 
       { key: 'announcements', icon: '📢', label: 'Announcements' },
       { key: 'testimonials', icon: '💬', label: 'Testimonials' },
       { key: 'audit', icon: '📋', label: 'Audit Log' },
+    ]},
+    { label: 'Administration', items: [
+      { key: 'team', icon: '🛡️', label: 'Team & Access' },
     ]}
   ]
+  const visibleGroups = groups
+    .map(g => ({ ...g, items: g.items.filter(it => canAccess(admin, it.key)) }))
+    .filter(g => g.items.length > 0)
   return (
     <>
     {isNarrow && navOpen && <div onClick={() => setNavOpen(false)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 290 }} />}
@@ -262,7 +269,7 @@ function Sidebar({ tab, setTab, pendingApplications, pendingCerts, pendingDocs, 
         </button>
       )}
       <div style={{ flex: 1, padding: '8px' }}>
-        {groups.map((group, gi) => (
+        {visibleGroups.map((group, gi) => (
           <div key={gi} style={{ marginBottom: '4px' }}>
             {group.label && (
               <button onClick={() => setCollapsed(c => ({ ...c, [group.label]: !c[group.label] }))} style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', padding: '10px 12px 4px' }}>
@@ -840,6 +847,7 @@ export default function Dashboard() {
   const { admin, signOut } = useAdmin()
   const navigate = useNavigate()
   const [tab, setTab] = useState('overview')
+  useEffect(() => { if (admin && !canAccess(admin, tab)) setTab(firstAllowedTab(admin)) }, [admin, tab])
   const [teachers, setTeachers] = useState([])
   const [certificates, setCertificates] = useState([])
   const [documents, setDocuments] = useState([])
@@ -1111,20 +1119,20 @@ export default function Dashboard() {
   const pendingVideos = videos.filter(v => !v.deleted_at && (v.status || 'pending') === 'pending').length
 
   const regId = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('reg') : null
-  if (regId) return (<RegistrationView teacherId={regId} teachers={teachers} documents={documents} certificates={certificates} onReviewDoc={reviewDoc} onReviewCert={reviewCert} onApprovePhoto={approvePhoto} onDeclinePhoto={declinePhotoReg} onApprove={approveApplication} onDecline={declineRegistration} />)
+  if (regId && canAccess(admin, 'registrations')) return (<RegistrationView teacherId={regId} teachers={teachers} documents={documents} certificates={certificates} onReviewDoc={reviewDoc} onReviewCert={reviewCert} onApprovePhoto={approvePhoto} onDeclinePhoto={declinePhotoReg} onApprove={approveApplication} onDecline={declineRegistration} />)
 
   const docParam = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('doc') : null
-  if (docParam) return (<DocumentEditView param={docParam} />)
+  if (docParam && canAccess(admin, 'documents')) return (<DocumentEditView param={docParam} />)
 
   const appId = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('app') : null
-  if (appId) return (<ApplicationReviewPage teacherId={appId} teachers={teachers} onApprove={approveApplication} onReject={rejectApplication} onReviewDoc={reviewDoc} onReviewCert={reviewCert} onApprovePhoto={approvePhoto} onDeclinePhoto={declinePhotoReg} onDeleteDoc={deleteDoc} onDeleteCert={deleteCert} onDeletePhoto={deletePhoto} />)
+  if (appId && canAccess(admin, 'applications')) return (<ApplicationReviewPage teacherId={appId} teachers={teachers} onApprove={approveApplication} onReject={rejectApplication} onReviewDoc={reviewDoc} onReviewCert={reviewCert} onApprovePhoto={approvePhoto} onDeclinePhoto={declinePhotoReg} onDeleteDoc={deleteDoc} onDeleteCert={deleteCert} onDeletePhoto={deletePhoto} />)
 
   const appsParam = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('apps') : null
-  if (appsParam) return (<MultiReviewPage ids={appsParam.split(',').filter(Boolean)} teachers={teachers} onApprove={approveApplication} onReject={rejectApplication} onReviewDoc={reviewDoc} onReviewCert={reviewCert} onApprovePhoto={approvePhoto} onDeclinePhoto={declinePhotoReg} onDeleteDoc={deleteDoc} onDeleteCert={deleteCert} onDeletePhoto={deletePhoto} />)
+  if (appsParam && canAccess(admin, 'applications')) return (<MultiReviewPage ids={appsParam.split(',').filter(Boolean)} teachers={teachers} onApprove={approveApplication} onReject={rejectApplication} onReviewDoc={reviewDoc} onReviewCert={reviewCert} onApprovePhoto={approvePhoto} onDeclinePhoto={declinePhotoReg} onDeleteDoc={deleteDoc} onDeleteCert={deleteCert} onDeletePhoto={deletePhoto} />)
   const docsParam = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('docs') : null
-  if (docsParam) return (<MultiDocEditView params={docsParam.split(',').filter(Boolean)} />)
+  if (docsParam && canAccess(admin, 'documents')) return (<MultiDocEditView params={docsParam.split(',').filter(Boolean)} />)
   const teacherParam = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('teacher') : null
-  if (teacherParam) return (<TeacherProfilePage teacherId={teacherParam} teachers={teachers} allReviews={reviews} allBookings={bookings} onVerify={updateTeacher} onSuspend={suspendUser} onUpdateProfile={updateUserProfile} onUpdateTeacher={updateTeacherProfile} />)
+  if (teacherParam && canAccess(admin, 'teachers')) return (<TeacherProfilePage teacherId={teacherParam} teachers={teachers} allReviews={reviews} allBookings={bookings} onVerify={updateTeacher} onSuspend={suspendUser} onUpdateProfile={updateUserProfile} onUpdateTeacher={updateTeacherProfile} />)
 
   return (
     <div style={{ minHeight: '100vh', background: '#F8FAFC', fontFamily: 'Tahoma, Geneva, sans-serif', color: '#111', display: 'flex', flexDirection: 'column' }}>
@@ -1159,7 +1167,7 @@ export default function Dashboard() {
         </div>
       </nav>
       <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
-        <Sidebar tab={tab} setTab={setTab} pendingApplications={pendingApplications} pendingCerts={stats.pendingCerts} pendingDocs={stats.pendingDocs} pendingVideos={pendingVideos} pendingPhotos={pendingPhotos} pendingFlags={pendingFlags} pendingPayouts={pendingPayouts} pendingRefunds={pendingRefunds} incompletCount={incompletTeachers.length} contactFlagCount={contactFlags.length} isNarrow={isNarrow} navOpen={navOpen} setNavOpen={setNavOpen} />
+        <Sidebar admin={admin} tab={tab} setTab={setTab} pendingApplications={pendingApplications} pendingCerts={stats.pendingCerts} pendingDocs={stats.pendingDocs} pendingVideos={pendingVideos} pendingPhotos={pendingPhotos} pendingFlags={pendingFlags} pendingPayouts={pendingPayouts} pendingRefunds={pendingRefunds} incompletCount={incompletTeachers.length} contactFlagCount={contactFlags.length} isNarrow={isNarrow} navOpen={navOpen} setNavOpen={setNavOpen} />
         <main style={{ flex: 1, overflowY: 'auto', padding: '1.5rem 2rem' }}>
           {message && (
             <div style={{ background: message.startsWith('✅') ? '#DCFCE7' : '#FEE2E2', color: message.startsWith('✅') ? '#166534' : '#991B1B', padding: '12px 16px', borderRadius: '10px', fontSize: '14px', marginBottom: '1.25rem', border: `1px solid ${message.startsWith('✅') ? '#BBF7D0' : '#FECACA'}`, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -1196,6 +1204,7 @@ export default function Dashboard() {
               {tab === 'revenue' && <RevenueTab payments={payments} bookings={bookings} allUsers={allUsers} teachers={teachers} />}
               {tab === 'geography' && <GeographyTab users={allUsers} teachers={teachers} />}
               {tab === 'announcements' && <AnnouncementsTab announcements={announcements} adminId={admin?.id} onRefresh={fetchAll} />}
+              {tab === 'team' && <TeamTab admin={admin} log={log} setMessage={showMsg} />}
               {tab === 'testimonials' && <TestimonialsTab testimonials={testimonials} onRefresh={fetchAll} />}
               {tab === 'audit' && <AuditTab logs={auditLogs} allUsers={allUsers} />}
             </>
@@ -1547,6 +1556,113 @@ function PhotoReviewsTab({ users, onApprove, onReject }) {
           onCancel={() => setRejecting(null)}
         />
       )}
+    </div>
+  )
+}
+
+function TeamTab({ admin, log, setMessage }) {
+  const [admins, setAdmins] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [editId, setEditId] = useState(null)
+  const [draftRole, setDraftRole] = useState('specialist')
+  const [draftPerms, setDraftPerms] = useState({})
+  const [saving, setSaving] = useState(false)
+
+  const load = async () => {
+    const { data } = await supabase.from('admins').select('*').order('full_name', { nullsFirst: false })
+    setAdmins(data || []); setLoading(false)
+  }
+  useEffect(() => { load() }, [])
+
+  const startEdit = (a) => {
+    const role = a.role || 'manager'
+    setEditId(a.id); setDraftRole(role); setDraftPerms(effectiveMap(role, a.permissions))
+  }
+  const changeRole = (role) => { setDraftRole(role); setDraftPerms(effectiveMap(role, null)) }
+  const toggle = (tabKey) => setDraftPerms(p => ({ ...p, [tabKey]: !p[tabKey] }))
+
+  const save = async (a) => {
+    setSaving(true)
+    try {
+      const perms = { ...draftPerms }
+      if (draftRole === 'manager') ALL_TABS.forEach(t => { perms[t] = true })
+      const { error } = await supabase.from('admins').update({ role: draftRole, permissions: perms }).eq('id', a.id)
+      if (error) throw error
+      await log?.(`Set ${a.full_name || a.email || a.id} to ${ROLE_LABELS[draftRole] || draftRole}`, 'admin', a.id)
+      setMessage?.(`✅ Updated ${a.full_name || a.email || 'admin'}.`)
+      setEditId(null); load()
+    } catch (e) { setMessage?.('Error: ' + e.message) }
+    finally { setSaving(false) }
+  }
+
+  if (loading) return <div style={{ padding: '2rem', color: '#64748B' }}>Loading team…</div>
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+      <h3 style={{ fontSize: '16px', fontWeight: '700', color: '#111', margin: 0 }}>Team &amp; Access</h3>
+      <p style={{ fontSize: '13px', color: '#64748B', margin: 0, lineHeight: 1.5 }}>
+        Assign each admin a role, then fine-tune their access per section if needed. Roles are presets — a manager can switch any individual toggle on or off for one person. Finance is restricted to Managers by default (and locked server-side). New admins are added by creating their login in Supabase; they then appear here.
+      </p>
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+        {admins.map(a => {
+          const isSelf = a.id === admin?.id
+          const role = a.role || 'manager'
+          const editing = editId === a.id
+          const roleColor = role === 'manager' ? { bg: '#EDE9FE', c: '#5B21B6' } : role === 'coordinator' ? { bg: '#DBEAFE', c: '#1E40AF' } : { bg: '#F1F5F9', c: '#475569' }
+          return (
+            <div key={a.id} style={{ background: '#fff', borderRadius: '12px', border: '1px solid #E2E8F0', padding: '14px 16px', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+                <div style={{ flex: 1, minWidth: '180px' }}>
+                  <div style={{ fontSize: '14px', fontWeight: '700', color: '#111' }}>{a.full_name || '(no name)'}{isSelf && <span style={{ fontSize: '11px', color: '#64748B', fontWeight: '500' }}> · you</span>}</div>
+                  <div style={{ fontSize: '12px', color: '#64748B' }}>{a.email || a.id}</div>
+                </div>
+                <span style={{ fontSize: '12px', fontWeight: '700', padding: '3px 12px', borderRadius: '50px', background: roleColor.bg, color: roleColor.c }}>{ROLE_LABELS[role] || role}</span>
+                {!editing && <button onClick={() => startEdit(a)} style={{ ...btnGhost, padding: '6px 14px' }}>Edit access</button>}
+              </div>
+
+              {editing && (
+                <div style={{ marginTop: '14px', borderTop: '1px solid #F1F5F9', paddingTop: '14px' }}>
+                  <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'flex-end', marginBottom: '14px' }}>
+                    <div>
+                      <label style={formLbl}>Role</label>
+                      <select style={{ ...formInp, cursor: isSelf ? 'not-allowed' : 'pointer', width: 'auto', opacity: isSelf ? 0.6 : 1 }} value={draftRole} onChange={e => changeRole(e.target.value)} disabled={isSelf}>
+                        {ROLES.map(r => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
+                      </select>
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#64748B', flex: 1, minWidth: '200px', paddingBottom: '10px' }}>{ROLE_BLURB[draftRole]}{isSelf && ' — you can’t change your own role.'}</div>
+                  </div>
+
+                  {draftRole !== 'manager' && SECTIONS.map(sec => (
+                    <div key={sec.label} style={{ marginBottom: '12px' }}>
+                      <div style={{ fontSize: '11px', fontWeight: '700', color: FINANCE_TABS.includes(sec.tabs[0][0]) ? '#991B1B' : '#64748B', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '6px' }}>{sec.label}{sec.label === 'Finance' && ' · sensitive'}</div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                        {sec.tabs.map(([key, label]) => {
+                          const on = key === 'team' ? false : !!draftPerms[key]
+                          const locked = key === 'team'  // team page is manager-only
+                          return (
+                            <button key={key} onClick={() => !locked && toggle(key)} disabled={locked}
+                              style={{ fontSize: '12px', fontWeight: '600', padding: '6px 12px', borderRadius: '50px', cursor: locked ? 'not-allowed' : 'pointer', fontFamily: 'inherit',
+                                       border: on ? '1px solid #BBF7D0' : '1px solid #E2E8F0', background: locked ? '#F1F5F9' : on ? '#DCFCE7' : '#fff', color: locked ? '#94A3B8' : on ? '#166534' : '#94A3B8', opacity: locked ? 0.7 : 1 }}>
+                              {on ? '✓ ' : ''}{label}{locked ? ' (managers only)' : ''}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                  {draftRole === 'manager' && <div style={{ fontSize: '13px', color: '#166534', background: '#DCFCE7', borderRadius: '8px', padding: '10px 14px', marginBottom: '12px' }}>Managers have full access to every section.</div>}
+
+                  <div style={{ display: 'flex', gap: '8px' }}>
+                    <button onClick={() => save(a)} disabled={saving} style={{ ...btnGreen, padding: '8px 18px' }}>{saving ? 'Saving…' : 'Save access'}</button>
+                    <button onClick={() => setEditId(null)} style={{ ...btnGhost, padding: '8px 18px' }}>Cancel</button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )
+        })}
+      </div>
     </div>
   )
 }
